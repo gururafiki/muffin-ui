@@ -74,6 +74,10 @@ export function SegmentBreakdown({
   const lossMaking = lines.filter((l) => l.operatingIncome !== null && l.operatingIncome < 0);
 
   const disclosed = withRevenue.reduce((a, l) => a + (fig(l) as number), 0);
+  // Every line, negative ones included: an adjustment line can be what makes the split add up to
+  // the figure the filing states (`share-basis.ts`).
+  const net = lines.reduce((a, l) => a + (fig(l) ?? 0), 0);
+  const negative = lines.filter((l) => (fig(l) ?? 0) < 0);
   const profitTotal = withProfit.reduce((a, l) => a + (l.operatingIncome as number), 0);
 
   // THE SAME RULE THE SANKEY USES, BECAUSE THE TWO DESCRIBE THE SAME SPLIT. Measured live on the
@@ -97,7 +101,15 @@ export function SegmentBreakdown({
   // so Chevron rendered 77.2% + 47.9% + 0.3% = 125.4% under a caption correctly saying the shares
   // were of the $231.37B the filing totals those lines to.
   const filedTotal = withRevenue.find((l) => l.filedTotal !== null)?.filedTotal ?? null;
-  const { total: basisTotal, basis } = shareBasis({ revenue: companyRevenue, disclosed, filedTotal });
+  // THE SIGNED SUM ONLY FOR TOTAL INCOME. A revenue split must agree with the Sankey about whether
+  // it can be shown as shares, and the Sankey cannot draw a negative stream into the revenue trunk;
+  // a bank's split never reaches the Sankey. 289 revenue splits that reconcile only with their
+  // negative line (Visa, Toyota, Petrobras) are a separate question:
+  // umbrella docs/deferred/2026-12-04-a-negative-line-withholds-a-revenue-split-s-shares.md.
+  const { total: basisTotal, basis } = shareBasis({
+    revenue: companyRevenue, disclosed, filedTotal,
+    net: measure === 'total_income' ? net : undefined,
+  });
   const reconciles = basis === 'filed' && filedTotal !== null;
   const overCovered = basis === 'none';
   const revTotal = basisTotal ?? disclosed;
@@ -217,12 +229,20 @@ export function SegmentBreakdown({
 
         {/* Drawn against a filed total that is not reported revenue — say which, and by how much. */}
         {!overCovered && reconciles && companyRevenue !== null && companyRevenue > 0
-          && disclosed > companyRevenue * 1.01 ? (
+          && revTotal > companyRevenue * 1.01 ? (
           <Text variant="muted" className="text-[11px]">
-            Shares are of the {formatMoney(disclosed, currency)} the filing totals these lines to,
-            {' '}{Math.round(((disclosed - companyRevenue) / companyRevenue) * 100)}% above reported
+            Shares are of the {formatMoney(revTotal, currency)} the filing totals these lines to,
+            {' '}{Math.round(((revTotal - companyRevenue) / companyRevenue) * 100)}% above reported
             revenue of {formatMoney(companyRevenue, currency)} — usually segments disclosed before
             intersegment eliminations.
+          </Text>
+        ) : null}
+
+        {negative.length > 0 ? (
+          <Text variant="muted" className="text-[11px]">
+            {negative.length === 1
+              ? `${negative[0].label} is negative, so it is listed below and not in the ring.`
+              : `${negative.length} lines are negative, so they are listed below and not in the ring.`}
           </Text>
         ) : null}
 

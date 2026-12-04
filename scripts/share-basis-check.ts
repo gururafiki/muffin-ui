@@ -114,5 +114,26 @@ const check = (ok: boolean, label: string, detail = '') => {
     'only a revenue split is checked against reported revenue');
 }
 
+// SMFG AS SERVED (2026-12-04, ¥ m): a negative head-office line is what makes the five lines add up
+// to the filed ¥4,844,693 m. Shares must be of that total and match the served
+// `total_income_share_pct` (retail 32.11), not of the positive lines' ¥5,057,700 m (30.8%).
+{
+  const lines = [1_555_600, 1_550_900, 1_253_400, 697_800, -213_007];
+  const positive = lines.filter((v) => v > 0).reduce((a, v) => a + v, 0);
+  const net = lines.reduce((a, v) => a + v, 0);
+  const r = shareBasis({ revenue: null, disclosed: positive, filedTotal: 4_844_693, net });
+  check(r.basis === 'filed' && r.total === 4_844_693,
+    'a negative line that makes the split add up keeps the filed total as the denominator',
+    `basis=${r.basis} total=${r.total}`);
+  const retail = (1_555_600 / (r.total as number)) * 100;
+  check(Math.abs(retail - 32.11) < 0.01, 'retail is 32.11%, as served', `${retail.toFixed(2)}%`);
+  const sum = lines.reduce((a, v) => a + (v / (r.total as number)) * 100, 0);
+  check(Math.abs(sum - 100) < 0.01, 'and every line, the negative one included, sums to 100',
+    `${sum.toFixed(2)}%`);
+  const old = shareBasis({ revenue: null, disclosed: positive, filedTotal: 4_844_693 });
+  check(old.total === positive, 'without the signed sum the positive lines were the denominator',
+    `total=${old.total}`);
+}
+
 console.log(failures === 0 ? '\nSHARE BASIS CHECK PASSED' : `\n${failures} CHECK(S) FAILED`);
 if (failures > 0) process.exit(1);
