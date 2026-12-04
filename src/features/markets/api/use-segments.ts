@@ -54,6 +54,7 @@ const zLine = z.looseObject({
   goodwill: z.coerce.number().nullish(),
   operating_margin_pct: z.coerce.number().nullish(),
   revenue_share_pct: z.coerce.number().nullish(),
+  total_income: z.coerce.number().nullish(),
   currency_code: z.string().nullish(),
   period_ending: z.string().nullish(),
 });
@@ -84,6 +85,12 @@ export interface SegmentLine {
    */
   filedTotal: number | null;
   revenue: number | null;
+  /**
+   * A BANK'S LINES ARE TOTAL INCOME, NOT REVENUE: gross operating profit (業務粗利益), the figure
+   * five Japanese banks split themselves by. Set only where the filing states it, and then
+   * `revenue` is null; `segment-measure.ts` decides which of the two a split is drawn in.
+   */
+  totalIncome: number | null;
   operatingIncome: number | null;
   capex: number | null;
   depreciation: number | null;
@@ -134,10 +141,12 @@ export function useSegments(securityId: string | null | undefined) {
         .select(
           'axis,kind,member_code,member_label,concept_name,revenue,operating_income,reconciled_to,' +
             'capital_expenditure,depreciation,total_assets,long_lived_assets,goodwill,operating_margin_pct,' +
-            'revenue_share_pct,currency_code,period_ending',
+            'revenue_share_pct,total_income,currency_code,period_ending',
         )
         .eq('security_id', securityId as string)
-        .order('revenue', { ascending: false, nullsFirst: false });
+        .order('revenue', { ascending: false, nullsFirst: false })
+        // A bank's lines carry no revenue, so they are ordered by what they do carry.
+        .order('total_income', { ascending: false, nullsFirst: false });
       if (flat.error) {
         throw new Error(`market.security_segment_current read failed: ${flat.error.message}`);
       }
@@ -191,6 +200,7 @@ export function useSegments(securityId: string | null | undefined) {
       filedTotal: r.reconciled_to ?? null,
       label: r.concept_name ?? r.member_label ?? memberLabel(r.member_code),
       revenue: r.revenue ?? null,
+      totalIncome: r.total_income ?? null,
       operatingIncome: r.operating_income ?? null,
       capex: r.capital_expenditure ?? null,
       depreciation: r.depreciation ?? null,

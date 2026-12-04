@@ -10,6 +10,12 @@
  * cannot tell them apart.
  */
 import { shareBasis } from '../src/features/markets/share-basis';
+import {
+  companyFigure,
+  figureOf,
+  MEASURE_LABEL,
+  segmentMeasure,
+} from '../src/features/markets/segment-measure';
 
 let failures = 0;
 const check = (ok: boolean, label: string, detail = '') => {
@@ -58,6 +64,54 @@ const check = (ok: boolean, label: string, detail = '') => {
   const r = shareBasis({ revenue: null, disclosed: 500, filedTotal: null });
   check(r.basis === 'filed' && r.total === 500,
     'with no reported revenue the split is still shown against its own total');
+}
+
+// A BANK'S SPLIT IS ITS TOTAL INCOME, AND ITS SHARES ARE OF THE FILED TOTAL, NEVER OF REVENUE.
+// SMFG's segments sum to its filed gross operating profit, ¥4,844,693 m (measured 2026-11-29). The
+// members and the company revenue below are ILLUSTRATIVE: a bank's ordinary revenue (経常収益) is
+// larger than that total, which is exactly what makes the two rules disagree. Checked against
+// revenue, the split reads as a partial disclosure and every share is of the wrong figure.
+{
+  const bank = [
+    { revenue: null, totalIncome: 2_500_000 },
+    { revenue: null, totalIncome: 1_600_000 },
+    { revenue: null, totalIncome: 744_693 },
+  ];
+  const measure = segmentMeasure(bank);
+  check(measure === 'total_income' && MEASURE_LABEL[measure] === 'Total income',
+    'a split that states only total income is drawn and labelled as total income', measure);
+  const disclosed = bank.reduce((a, l) => a + (figureOf(l, measure) ?? 0), 0);
+  const companyRevenue = 9_000_000; // illustrative ordinary revenue, above the split
+  // With the filed total in hand the split reconciles and revenue is never consulted.
+  const filed = shareBasis({
+    revenue: companyFigure(measure, companyRevenue), disclosed, filedTotal: 4_844_693,
+  });
+  check(filed.basis === 'filed' && filed.total === 4_844_693,
+    'its shares are of the filed total', `basis=${filed.basis} total=${filed.total}`);
+  // WHERE REVENUE IS CONSULTED: a target the lines do not add up to. `reconciled_to` in the serving
+  // view is the largest target among a member's metrics, so it can belong to another metric. Then a
+  // revenue split falls back to revenue, and a total-income split must fall back to its own sum.
+  const unreconciled = shareBasis({
+    revenue: companyFigure(measure, companyRevenue), disclosed, filedTotal: 7_777_777,
+  });
+  check(unreconciled.basis === 'filed' && unreconciled.total === disclosed,
+    'without a matching target its shares are of its own total, never of revenue',
+    `basis=${unreconciled.basis} total=${unreconciled.total}`);
+  const asRevenue = shareBasis({ revenue: companyRevenue, disclosed, filedTotal: 7_777_777 });
+  check(asRevenue.basis === 'revenue',
+    'checked against revenue it would read as a partial disclosure (the rule this guards)',
+    `basis=${asRevenue.basis}`);
+}
+
+// A split stating revenue stays a revenue split even when some lines also carry total income.
+{
+  const mixed = [
+    { revenue: 60, totalIncome: 20 },
+    { revenue: 40, totalIncome: 80 },
+  ];
+  check(segmentMeasure(mixed) === 'revenue', 'revenue wins where any line states it');
+  check(companyFigure('revenue', 100) === 100 && companyFigure('total_income', 100) === null,
+    'only a revenue split is checked against reported revenue');
 }
 
 console.log(failures === 0 ? '\nSHARE BASIS CHECK PASSED' : `\n${failures} CHECK(S) FAILED`);

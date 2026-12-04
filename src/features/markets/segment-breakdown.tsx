@@ -20,6 +20,7 @@
 import { useState } from 'react';
 import { holdingParts } from './segment-holdings';
 import { shareBasis } from './share-basis';
+import { companyFigure, figureOf, MEASURE_LABEL, segmentMeasure } from './segment-measure';
 import { Pressable, View } from 'react-native';
 
 import { Card, Collapsible, Segmented, Text } from '@/components/ui';
@@ -59,14 +60,20 @@ export function SegmentBreakdown({
 
   if (lines.length === 0) return null;
 
-  const withRevenue = lines.filter((l) => l.revenue !== null && l.revenue > 0);
+  // A BANK'S SPLIT IS ITS TOTAL INCOME (`segment-measure.ts`): drawn, labelled and shared in that
+  // measure, and never checked against reported revenue, which is a different figure.
+  const measure = segmentMeasure(lines);
+  const measureLabel = MEASURE_LABEL[measure];
+  const fig = (l: SegmentLine) => figureOf(l, measure);
+  const companyRevenue = companyFigure(measure, revenue);
+  const withRevenue = lines.filter((l) => (fig(l) ?? 0) > 0);
   // A LOSS-MAKING DIVISION HAS NO ANGLE. Segment profit genuinely goes negative, and a donut cannot
   // draw that — so the profit donut is drawn from the profitable lines and the count is stated,
   // rather than silently dropping a division the reader can see in the list below.
   const withProfit = lines.filter((l) => l.operatingIncome !== null && l.operatingIncome > 0);
   const lossMaking = lines.filter((l) => l.operatingIncome !== null && l.operatingIncome < 0);
 
-  const disclosed = withRevenue.reduce((a, l) => a + (l.revenue as number), 0);
+  const disclosed = withRevenue.reduce((a, l) => a + (fig(l) as number), 0);
   const profitTotal = withProfit.reduce((a, l) => a + (l.operatingIncome as number), 0);
 
   // THE SAME RULE THE SANKEY USES, BECAUSE THE TWO DESCRIBE THE SAME SPLIT. Measured live on the
@@ -90,7 +97,7 @@ export function SegmentBreakdown({
   // so Chevron rendered 77.2% + 47.9% + 0.3% = 125.4% under a caption correctly saying the shares
   // were of the $231.37B the filing totals those lines to.
   const filedTotal = withRevenue.find((l) => l.filedTotal !== null)?.filedTotal ?? null;
-  const { total: basisTotal, basis } = shareBasis({ revenue, disclosed, filedTotal });
+  const { total: basisTotal, basis } = shareBasis({ revenue: companyRevenue, disclosed, filedTotal });
   const reconciles = basis === 'filed' && filedTotal !== null;
   const overCovered = basis === 'none';
   const revTotal = basisTotal ?? disclosed;
@@ -131,7 +138,7 @@ export function SegmentBreakdown({
                 ...withRevenue.map((l) => ({
                   key: l.memberCode,
                   label: l.label,
-                  value: l.revenue as number,
+                  value: fig(l) as number,
                   color: colorOf(l.memberCode),
                 })),
                 ...(showUndisclosed
@@ -143,10 +150,10 @@ export function SegmentBreakdown({
               selectedKey={selected}
               onSelect={setSelected}
               animationKey={kind}
-              centerPrimary={sel && sel.revenue ? pct(sel.revenue, revTotal) : 'Revenue'}
-              centerSecondary={sel ? 'of revenue' : `${withRevenue.length} lines`}
+              centerPrimary={sel && fig(sel) ? pct(fig(sel) as number, revTotal) : measureLabel}
+              centerSecondary={sel ? `of ${measureLabel.toLowerCase()}` : `${withRevenue.length} lines`}
             />
-            <Text variant="muted">Revenue</Text>
+            <Text variant="muted">{measureLabel}</Text>
           </View>
 
           {withProfit.length > 0 ? (
@@ -209,13 +216,20 @@ export function SegmentBreakdown({
         ) : null}
 
         {/* Drawn against a filed total that is not reported revenue — say which, and by how much. */}
-        {!overCovered && reconciles && revenue !== null && revenue > 0
-          && disclosed > revenue * 1.01 ? (
+        {!overCovered && reconciles && companyRevenue !== null && companyRevenue > 0
+          && disclosed > companyRevenue * 1.01 ? (
           <Text variant="muted" className="text-[11px]">
             Shares are of the {formatMoney(disclosed, currency)} the filing totals these lines to,
-            {' '}{Math.round(((disclosed - revenue) / revenue) * 100)}% above reported revenue of
-            {' '}{formatMoney(revenue, currency)} — usually segments disclosed before intersegment
-            eliminations.
+            {' '}{Math.round(((disclosed - companyRevenue) / companyRevenue) * 100)}% above reported
+            revenue of {formatMoney(companyRevenue, currency)} — usually segments disclosed before
+            intersegment eliminations.
+          </Text>
+        ) : null}
+
+        {measure === 'total_income' ? (
+          <Text variant="muted" className="text-[11px]">
+            A bank&rsquo;s business lines, as its filing states them: total income (gross operating
+            profit), not revenue. Shares are of the total the filing reports for these lines.
           </Text>
         ) : null}
 
@@ -242,9 +256,9 @@ export function SegmentBreakdown({
                   </Text>
                 </View>
                 <Text variant="muted" className="shrink-0">
-                  {l.revenue !== null ? formatMoney(l.revenue, l.currency ?? currency) : '—'}
-                  {l.revenue !== null && revTotal > 0 && !overCovered
-                    ? ` · ${pct(l.revenue, revTotal)}`
+                  {fig(l) !== null ? formatMoney(fig(l) as number, l.currency ?? currency) : '—'}
+                  {fig(l) !== null && revTotal > 0 && !overCovered
+                    ? ` · ${pct(fig(l) as number, revTotal)}`
                     : ''}
                   {l.marginPct !== null ? ` · ${l.marginPct.toFixed(1)}% margin` : ''}
                 </Text>
@@ -270,9 +284,9 @@ export function SegmentBreakdown({
                 title={l.label}
                 headerRight={
                   <Text variant="muted" className="shrink-0">
-                    {l.revenue !== null ? formatMoney(l.revenue, l.currency ?? currency) : '—'}
-                    {l.revenue !== null && revTotal > 0 && !overCovered
-                      ? ` · ${pct(l.revenue, revTotal)}`
+                    {fig(l) !== null ? formatMoney(fig(l) as number, l.currency ?? currency) : '—'}
+                    {fig(l) !== null && revTotal > 0 && !overCovered
+                      ? ` · ${pct(fig(l) as number, revTotal)}`
                       : ''}
                     {l.marginPct !== null ? ` · ${l.marginPct.toFixed(1)}% margin` : ''}
                   </Text>
