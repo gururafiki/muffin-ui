@@ -10,6 +10,12 @@
  * cannot tell them apart.
  */
 import { shareBasis } from '../src/features/markets/share-basis';
+import {
+  companyFigure,
+  figureOf,
+  MEASURE_LABEL,
+  segmentMeasure,
+} from '../src/features/markets/segment-measure';
 
 let failures = 0;
 const check = (ok: boolean, label: string, detail = '') => {
@@ -58,6 +64,75 @@ const check = (ok: boolean, label: string, detail = '') => {
   const r = shareBasis({ revenue: null, disclosed: 500, filedTotal: null });
   check(r.basis === 'filed' && r.total === 500,
     'with no reported revenue the split is still shown against its own total');
+}
+
+// A BANK'S SPLIT IS ITS TOTAL INCOME, AND ITS SHARES ARE OF THE FILED TOTAL, NEVER OF REVENUE.
+// SMFG's segments sum to its filed gross operating profit, ¥4,844,693 m (measured 2026-11-29). The
+// members and the company revenue below are ILLUSTRATIVE: a bank's ordinary revenue (経常収益) is
+// larger than that total, which is exactly what makes the two rules disagree. Checked against
+// revenue, the split reads as a partial disclosure and every share is of the wrong figure.
+{
+  const bank = [
+    { revenue: null, totalIncome: 2_500_000 },
+    { revenue: null, totalIncome: 1_600_000 },
+    { revenue: null, totalIncome: 744_693 },
+  ];
+  const measure = segmentMeasure(bank);
+  check(measure === 'total_income' && MEASURE_LABEL[measure] === 'Total income',
+    'a split that states only total income is drawn and labelled as total income', measure);
+  const disclosed = bank.reduce((a, l) => a + (figureOf(l, measure) ?? 0), 0);
+  const companyRevenue = 9_000_000; // illustrative ordinary revenue, above the split
+  // With the filed total in hand the split reconciles and revenue is never consulted.
+  const filed = shareBasis({
+    revenue: companyFigure(measure, companyRevenue), disclosed, filedTotal: 4_844_693,
+  });
+  check(filed.basis === 'filed' && filed.total === 4_844_693,
+    'its shares are of the filed total', `basis=${filed.basis} total=${filed.total}`);
+  // WHERE REVENUE IS CONSULTED: a target the lines do not add up to. `reconciled_to` in the serving
+  // view is the largest target among a member's metrics, so it can belong to another metric. Then a
+  // revenue split falls back to revenue, and a total-income split must fall back to its own sum.
+  const unreconciled = shareBasis({
+    revenue: companyFigure(measure, companyRevenue), disclosed, filedTotal: 7_777_777,
+  });
+  check(unreconciled.basis === 'filed' && unreconciled.total === disclosed,
+    'without a matching target its shares are of its own total, never of revenue',
+    `basis=${unreconciled.basis} total=${unreconciled.total}`);
+  const asRevenue = shareBasis({ revenue: companyRevenue, disclosed, filedTotal: 7_777_777 });
+  check(asRevenue.basis === 'revenue',
+    'checked against revenue it would read as a partial disclosure (the rule this guards)',
+    `basis=${asRevenue.basis}`);
+}
+
+// A split stating revenue stays a revenue split even when some lines also carry total income.
+{
+  const mixed = [
+    { revenue: 60, totalIncome: 20 },
+    { revenue: 40, totalIncome: 80 },
+  ];
+  check(segmentMeasure(mixed) === 'revenue', 'revenue wins where any line states it');
+  check(companyFigure('revenue', 100) === 100 && companyFigure('total_income', 100) === null,
+    'only a revenue split is checked against reported revenue');
+}
+
+// SMFG AS SERVED (2026-12-04, ¥ m): a negative head-office line is what makes the five lines add up
+// to the filed ¥4,844,693 m. Shares must be of that total and match the served
+// `total_income_share_pct` (retail 32.11), not of the positive lines' ¥5,057,700 m (30.8%).
+{
+  const lines = [1_555_600, 1_550_900, 1_253_400, 697_800, -213_007];
+  const positive = lines.filter((v) => v > 0).reduce((a, v) => a + v, 0);
+  const net = lines.reduce((a, v) => a + v, 0);
+  const r = shareBasis({ revenue: null, disclosed: positive, filedTotal: 4_844_693, net });
+  check(r.basis === 'filed' && r.total === 4_844_693,
+    'a negative line that makes the split add up keeps the filed total as the denominator',
+    `basis=${r.basis} total=${r.total}`);
+  const retail = (1_555_600 / (r.total as number)) * 100;
+  check(Math.abs(retail - 32.11) < 0.01, 'retail is 32.11%, as served', `${retail.toFixed(2)}%`);
+  const sum = lines.reduce((a, v) => a + (v / (r.total as number)) * 100, 0);
+  check(Math.abs(sum - 100) < 0.01, 'and every line, the negative one included, sums to 100',
+    `${sum.toFixed(2)}%`);
+  const old = shareBasis({ revenue: null, disclosed: positive, filedTotal: 4_844_693 });
+  check(old.total === positive, 'without the signed sum the positive lines were the denominator',
+    `total=${old.total}`);
 }
 
 console.log(failures === 0 ? '\nSHARE BASIS CHECK PASSED' : `\n${failures} CHECK(S) FAILED`);

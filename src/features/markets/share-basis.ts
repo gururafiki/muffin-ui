@@ -34,15 +34,27 @@ export interface ShareBasis {
 
 export function shareBasis(args: {
   revenue: number | null;
+  /** The sum of the lines drawn in the ring: the positive ones. */
   disclosed: number;
   filedTotal: number | null;
+  /**
+   * The signed sum of every line, negative ones included. Defaults to `disclosed`.
+   *
+   * A NEGATIVE LINE CAN BE WHAT MAKES A SPLIT ADD UP. SMFG's five lines include head office and
+   * other (本社管理等) at −¥213,007 m, and only with it do they sum to the ¥4,844,693 m the filing
+   * states (served 2026-12-04). Testing the positive lines alone misses that total and takes every
+   * share of ¥5.06 T, so retail read 30.8% against the filing's 32.1%. The same holds for an
+   * elimination line that makes a revenue split reconcile.
+   */
+  net?: number;
 }): ShareBasis {
-  const { revenue, disclosed, filedTotal } = args;
-  const reconciles =
-    filedTotal !== null && filedTotal > 0 && Math.abs(disclosed - filedTotal) <= filedTotal * 0.01;
+  const { revenue, disclosed, filedTotal, net = disclosed } = args;
+  const near = (v: number) =>
+    filedTotal !== null && filedTotal > 0 && Math.abs(v - filedTotal) <= filedTotal * 0.01;
   // FIRST, because a filed total the lines add up to beats an inferred one even when it exceeds
   // reported revenue — that excess is the intersegment elimination, not an error.
-  if (reconciles) return { total: disclosed, basis: 'filed' };
+  if (near(disclosed)) return { total: disclosed, basis: 'filed' };
+  if (near(net)) return { total: filedTotal as number, basis: 'filed' };
   if (revenue !== null && revenue > 0 && disclosed > revenue * 1.01) {
     return { total: null, basis: 'none' };
   }
