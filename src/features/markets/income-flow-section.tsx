@@ -64,6 +64,10 @@ export function IncomeFlowSection({
 
   const allNodes = [...joined.nodes, ...nodes];
   const allLinks = [...joined.links, ...links];
+  // A FLOW WITH NOTHING FLOWING IS NO CHART. A filer that reports no gross profit and discloses
+  // no revenue split (every bank: SMFG, Resona, Mizuho…) stops at a lone revenue node, and the
+  // section drew a card with an empty chart in it — seen on SMFG's page, 2026-12-04.
+  if (allLinks.length === 0) return null;
   const height = Math.max(260, Math.min(420, allNodes.length * 26));
 
   const onLayout = (e: LayoutChangeEvent) => {
