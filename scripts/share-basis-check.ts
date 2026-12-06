@@ -135,5 +135,30 @@ const check = (ok: boolean, label: string, detail = '') => {
     `total=${old.total}`);
 }
 
+// VISA FY2026, as served on 2026-12-06: four revenue lines sum to $64.22B and client incentives
+// (−$18.317B) bring them to the $45.903B the filing states, which is reported revenue. Before the
+// user's decision of 2026-12-04 the positive lines exceeded revenue by 40% and every share was
+// withheld; now they are shares of the net total, as the serving view's `revenue_share_pct` is.
+{
+  const lines = [23_374, 19_918, 15_251, 5_677, -18_317];
+  const positive = lines.filter((v) => v > 0).reduce((a, v) => a + v, 0);
+  const net = lines.reduce((a, v) => a + v, 0);
+  const r = shareBasis({ revenue: 45_903, disclosed: positive, filedTotal: 45_903, net });
+  check(r.basis === 'filed' && r.total === 45_903 && r.signed,
+    'a revenue split that adds up only with its negative line takes the net total',
+    `basis=${r.basis} total=${r.total} signed=${r.signed}`);
+  const data = (23_374 / (r.total as number)) * 100;
+  check(Math.abs(data - 50.92) < 0.01, 'data processing is 50.92%, as served', `${data.toFixed(2)}%`);
+  const without = shareBasis({ revenue: 45_903, disclosed: positive, filedTotal: 45_903 });
+  check(without.basis === 'none', 'without the signed sum the split reads as an over-coverage',
+    `basis=${without.basis}`);
+  const chevron = shareBasis({ revenue: 184_432, disclosed: 231_370, filedTotal: 231_370 });
+  check(!chevron.signed, 'a split whose positive lines reconcile is not signed');
+  // A NEGATIVE LINE THAT DOES NOT MAKE THE SPLIT ADD UP CHANGES NOTHING: the over-coverage stands.
+  const stray = shareBasis({ revenue: 45_903, disclosed: positive, filedTotal: 45_903, net: 50_000 });
+  check(stray.basis === 'none' && !stray.signed,
+    'a signed sum that reconciles to nothing does not rescue the split', `basis=${stray.basis}`);
+}
+
 console.log(failures === 0 ? '\nSHARE BASIS CHECK PASSED' : `\n${failures} CHECK(S) FAILED`);
 if (failures > 0) process.exit(1);

@@ -101,14 +101,12 @@ export function SegmentBreakdown({
   // so Chevron rendered 77.2% + 47.9% + 0.3% = 125.4% under a caption correctly saying the shares
   // were of the $231.37B the filing totals those lines to.
   const filedTotal = withRevenue.find((l) => l.filedTotal !== null)?.filedTotal ?? null;
-  // THE SIGNED SUM ONLY FOR TOTAL INCOME. A revenue split must agree with the Sankey about whether
-  // it can be shown as shares, and the Sankey cannot draw a negative stream into the revenue trunk;
-  // a bank's split never reaches the Sankey. 289 revenue splits that reconcile only with their
-  // negative line (Visa, Toyota, Petrobras) are a separate question:
-  // umbrella docs/deferred/2026-12-04-a-negative-line-withholds-a-revenue-split-s-shares.md.
-  const { total: basisTotal, basis } = shareBasis({
-    revenue: companyRevenue, disclosed, filedTotal,
-    net: measure === 'total_income' ? net : undefined,
+  // THE SIGNED SUM FOR EVERY MEASURE. A revenue split that adds up only with its negative line
+  // (Visa, Toyota, Petrobras; 290 served) is drawn by the Sankey gross, then the deduction, then
+  // revenue (`streamsInto`), so its shares here are of the same net total. Before 2026-12-06 they
+  // were withheld as an over-coverage, and only a bank's total income took the signed sum.
+  const { total: basisTotal, basis, signed } = shareBasis({
+    revenue: companyRevenue, disclosed, filedTotal, net,
   });
   const reconciles = basis === 'filed' && filedTotal !== null;
   const overCovered = basis === 'none';
@@ -227,8 +225,18 @@ export function SegmentBreakdown({
           </Text>
         ) : null}
 
+        {/* A split that adds up only with its negative lines: say what the shares are of. */}
+        {signed && measure === 'revenue' && basisTotal !== null ? (
+          <Text variant="muted" className="text-[11px]">
+            Shares are of the {formatMoney(basisTotal, currency)} these lines total once
+            {' '}{negative.map((l) => l.label).join(', ')}{' '}
+            {negative.length === 1 ? 'is' : 'are'} subtracted, so the lines above add to more than
+            100%.
+          </Text>
+        ) : null}
+
         {/* Drawn against a filed total that is not reported revenue — say which, and by how much. */}
-        {!overCovered && reconciles && companyRevenue !== null && companyRevenue > 0
+        {!signed && !overCovered && reconciles && companyRevenue !== null && companyRevenue > 0
           && revTotal > companyRevenue * 1.01 ? (
           <Text variant="muted" className="text-[11px]">
             Shares are of the {formatMoney(revTotal, currency)} the filing totals these lines to,

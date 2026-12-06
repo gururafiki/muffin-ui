@@ -201,7 +201,57 @@ export function buildFlow(now: MetricsAt, prior: MetricsAt = new Map()): Flow {
  * shape that once made the currency gate decline to fire on the one security it was built for —
  * and a reader should not have to find it to know a null trunk is handled.
  */
+export interface Streams {
+  nodes: FlowNode[];
+  links: FlowLink[];
+  /**
+   * What the segments are drawn against: reported `revenue`; the split's own filed total
+   * (`disclosed`, stated before intersegment eliminations); or that total `net` of the negative
+   * lines the filing subtracts to reach it.
+   */
+  basis: 'revenue' | 'disclosed' | 'net';
+  /** The sum of the positive lines. */
+  disclosed: number;
+  /** For `net`: the negative lines, as filed, and the total they bring the split to. */
+  deductions: { label: string; value: number }[];
+  net: number;
+  /** The filed total the split reconciled to, which a caption quotes rather than our own sum. */
+  filedTotal: number | null;
+}
+
+/**
+ * Whether a split's period is the flow's period: two ends within 20 days are one period (a 52/53-
+ * week year ends days from its month end).
+ *
+ * THE STREAMS AND THE TRUNK MUST BE ONE YEAR. The breakdown serves a company's newest split and the
+ * flow its newest statements, and the two lag each other: Enel's FY2024 segments were drawn into
+ * its FY2025 revenue (seen rendering 2026-12-06), and the difference became an €11.50B node that
+ * describes nothing. A split from another year is not drawn into the flow at all.
+ */
+export function samePeriod(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const days = Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+  return Number.isFinite(days) && days <= 20;
+}
+
+/**
+ * Which held period to draw, and the one before it for Y/Y: the split's own year when the flow
+ * holds its statements, else the newest (the user's decision, 2026-12-06). 777 pages' newest split
+ * is older than their newest statements and 116 newer; drawing the split's year keeps the segment
+ * column on most of them, and `matched` says whether the split may be drawn at all.
+ */
+export function pickPeriod(
+  held: readonly string[],
+  wanted: string | null | undefined,
+): { period: string | undefined; prior: string | undefined; matched: boolean } {
+  const desc = [...held].sort().reverse();
+  const i = wanted ? desc.findIndex((p) => samePeriod(p, wanted)) : -1;
+  const at = i >= 0 ? i : 0;
+  return { period: desc[at], prior: desc[at + 1], matched: i >= 0 };
+}
+
 export function streamsInto(
+  /** Every line of the split, negative ones included (an adjustment line can be what adds up). */
   lines: { label: string; revenue: number | null }[],
   trunk: number | null,
   /**
@@ -209,8 +259,10 @@ export function streamsInto(
    * `security_segment_current.reconciled_to`. Optional: without it the old rule applies.
    */
   filedTotal?: number | null,
-): { nodes: FlowNode[]; links: FlowLink[]; basis: 'revenue' | 'disclosed'; disclosed: number } {
-  const none = { nodes: [], links: [], basis: 'revenue' as const, disclosed: 0 };
+): Streams {
+  const none: Streams = {
+    nodes: [], links: [], basis: 'revenue', disclosed: 0, deductions: [], net: 0, filedTotal: null,
+  };
   if (trunk === null || !Number.isFinite(trunk) || trunk <= 0) return none;
 
   const usable = lines.filter(
@@ -220,6 +272,28 @@ export function streamsInto(
   if (usable.length === 0) return none;
 
   const disclosed = usable.reduce((a, l) => a + l.revenue, 0);
+  const negatives = lines.filter(
+    (l): l is { label: string; revenue: number } =>
+      l.revenue !== null && Number.isFinite(l.revenue) && l.revenue < 0,
+  );
+  const deducted = negatives.reduce((a, l) => a - l.revenue, 0);
+  const filed =
+    filedTotal !== null && filedTotal !== undefined && Number.isFinite(filedTotal) &&
+    filedTotal > 0 ? filedTotal : null;
+  const near = (v: number) => filed !== null && Math.abs(v - filed) <= filed * 0.01;
+
+  // A SPLIT THAT ADDS UP ONLY WITH ITS NEGATIVE LINES IS DRAWN WITH THEM (the user's decision,
+  // 2026-12-04). Visa states its segments before client incentives (−$18.3bn), Toyota and Petrobras
+  // before intersegment eliminations: 290 served revenue splits reconcile to their filed total
+  // only once the negative line is counted (measured 2026-12-06), and a Sankey cannot draw a
+  // negative stream into the trunk. So the positive lines flow into their gross sum, which splits
+  // into each negative line, AS FILED, and the revenue it leaves. Where that net differs from
+  // reported revenue the difference is its own derived node, so every node still balances: 197 of
+  // the 290 meet revenue within 1%, 28 sit above it and 35 below. `share-basis.ts` takes the same
+  // net total as the breakdown's denominator, so the two sections agree.
+  if (negatives.length > 0 && !near(disclosed) && near(disclosed - deducted)) {
+    return { ...netOfDeductions(usable, negatives, trunk, disclosed, deducted), filedTotal: filed };
+  }
 
   // OVER THE TRUNK: DRAW IT AGAINST ITS OWN TOTAL, BUT ONLY IF THAT TOTAL IS A FILED FIGURE.
   //
@@ -316,5 +390,67 @@ export function streamsInto(
     links.push({ from: 'stream:undisclosed', to: 'revenue', value: undisclosed });
   }
 
-  return { nodes, links, basis, disclosed };
+  return { nodes, links, basis, disclosed, deductions: [], net: disclosed, filedTotal: filed };
+}
+
+/**
+ * The positive lines into their gross sum, which splits into each negative line and revenue.
+ *
+ * Columns: the segments at -1, the gross sum at 0, revenue and the deductions at 1 (both are
+ * outcomes of the gross sum), as the gross-basis case lays them out. The deductions are FILED
+ * lines, so they are not marked derived; only the residual between the net and reported revenue is.
+ */
+function netOfDeductions(
+  usable: { label: string; revenue: number }[],
+  negatives: { label: string; revenue: number }[],
+  trunk: number,
+  disclosed: number,
+  deducted: number,
+): Streams {
+  const GROSS = 'stream:gross';
+  const nodes: FlowNode[] = [];
+  const links: FlowLink[] = [];
+  for (const [i, l] of usable.entries()) {
+    const key = `stream:${i}`;
+    nodes.push({
+      key, label: l.label, value: l.revenue, tone: 'revenue', derived: false, depth: -1, yoy: null,
+    });
+    links.push({ from: key, to: GROSS, value: l.revenue });
+  }
+  nodes.push({
+    key: GROSS, label: 'Disclosed segments', value: disclosed,
+    tone: 'revenue', derived: false, depth: 0, yoy: null,
+  });
+  for (const [i, l] of negatives.entries()) {
+    const key = `stream:deduction:${i}`;
+    nodes.push({
+      key, label: l.label, value: -l.revenue, tone: 'cost', derived: false, depth: 1, yoy: null,
+    });
+    links.push({ from: GROSS, to: key, value: -l.revenue });
+  }
+  const net = disclosed - deducted;
+  // EVERY NODE BALANCES, so the gap between the net and reported revenue is drawn, never absorbed
+  // into a ribbon: above revenue it leaves the gross sum as a further difference, below it enters
+  // revenue as the part no line discloses. A float's last bits are not a gap.
+  const gap = net - trunk;
+  const toRevenue = gap < 0 ? net : trunk;
+  if (toRevenue > 0) links.push({ from: GROSS, to: 'revenue', value: toRevenue });
+  if (gap > trunk * 1e-9) {
+    nodes.push({
+      key: 'stream:other', label: 'Other differences', value: gap,
+      tone: 'cost', derived: true, depth: 1, yoy: null,
+    });
+    links.push({ from: GROSS, to: 'stream:other', value: gap });
+  } else if (gap < -trunk * 1e-9) {
+    nodes.push({
+      key: 'stream:undisclosed', label: 'Not disclosed', value: -gap,
+      tone: 'revenue', derived: true, depth: 0, yoy: null,
+    });
+    links.push({ from: 'stream:undisclosed', to: 'revenue', value: -gap });
+  }
+  return {
+    nodes, links, basis: 'net', disclosed,
+    deductions: negatives.map((l) => ({ label: l.label, value: -l.revenue })), net,
+    filedTotal: null,
+  };
 }

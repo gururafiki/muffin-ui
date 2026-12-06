@@ -30,6 +30,12 @@ export interface ShareBasis {
   total: number | null;
   /** Which of the three cases applied — the caption is written from this. */
   basis: 'filed' | 'revenue' | 'none';
+  /**
+   * True when the filed total is reached only once the negative lines are counted (Visa's client
+   * incentives, Toyota's eliminations): the positive lines' shares then add to more than 100%,
+   * and the caption says why.
+   */
+  signed: boolean;
 }
 
 export function shareBasis(args: {
@@ -43,8 +49,13 @@ export function shareBasis(args: {
    * A NEGATIVE LINE CAN BE WHAT MAKES A SPLIT ADD UP. SMFG's five lines include head office and
    * other (本社管理等) at −¥213,007 m, and only with it do they sum to the ¥4,844,693 m the filing
    * states (served 2026-12-04). Testing the positive lines alone misses that total and takes every
-   * share of ¥5.06 T, so retail read 30.8% against the filing's 32.1%. The same holds for an
-   * elimination line that makes a revenue split reconcile.
+   * share of ¥5.06 T, so retail read 30.8% against the filing's 32.1%.
+   *
+   * THE SAME HOLDS FOR A REVENUE SPLIT (the user's decision, 2026-12-04). 290 served revenue
+   * splits reconcile to their filed total only with a negative line (Visa, Toyota, Petrobras), and
+   * their shares were withheld as an over-coverage. The Sankey draws them gross, then the
+   * deduction, then revenue (`streamsInto`), so the breakdown takes shares of the same net total,
+   * matching the serving view's `revenue_share_pct`.
    */
   net?: number;
 }): ShareBasis {
@@ -53,11 +64,11 @@ export function shareBasis(args: {
     filedTotal !== null && filedTotal > 0 && Math.abs(v - filedTotal) <= filedTotal * 0.01;
   // FIRST, because a filed total the lines add up to beats an inferred one even when it exceeds
   // reported revenue — that excess is the intersegment elimination, not an error.
-  if (near(disclosed)) return { total: disclosed, basis: 'filed' };
-  if (near(net)) return { total: filedTotal as number, basis: 'filed' };
+  if (near(disclosed)) return { total: disclosed, basis: 'filed', signed: false };
+  if (near(net)) return { total: filedTotal as number, basis: 'filed', signed: net !== disclosed };
   if (revenue !== null && revenue > 0 && disclosed > revenue * 1.01) {
-    return { total: null, basis: 'none' };
+    return { total: null, basis: 'none', signed: false };
   }
-  if (revenue !== null && revenue > 0) return { total: revenue, basis: 'revenue' };
-  return { total: disclosed, basis: 'filed' };
+  if (revenue !== null && revenue > 0) return { total: revenue, basis: 'revenue', signed: false };
+  return { total: disclosed, basis: 'filed', signed: false };
 }
