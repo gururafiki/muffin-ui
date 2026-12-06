@@ -16,6 +16,7 @@ import { useIncomeFlow } from './api/use-income-flow';
 import { useSegments, type SegmentKind } from './api/use-segments';
 import { IncomeFlowSection } from './income-flow-section';
 import { SegmentBreakdown } from './segment-breakdown';
+import { SegmentOtherSection } from './segment-other-section';
 
 export function BusinessLines({ securityId }: { securityId: string | null | undefined }) {
   const { kinds, byKind, currency, periodByKind, loading, empty } = useSegments(securityId);
@@ -55,6 +56,8 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
           revenue={revenue}
         />
       ) : null}
+      {/* EVERY FIGURE IS SHOWN (the user's rule, 2026-12-06), including for a filer with no split. */}
+      <SegmentOtherSection securityId={securityId} />
     </>
   );
 }
