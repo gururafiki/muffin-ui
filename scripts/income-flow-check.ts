@@ -6,7 +6,7 @@
 // screenshot — a diagram whose stages are 3% out looks exactly like one that balances.
 //
 // The figures below are Amazon's real FY2025 annual metrics, read from production on 2026-09-01.
-import { buildFlow, streamsInto, type MetricsAt } from '../src/features/markets/income-flow';
+import { buildFlow, pickPeriod, samePeriod, streamsInto, type MetricsAt } from '../src/features/markets/income-flow';
 import { layoutFlow } from '../src/features/markets/charts/sankey-layout';
 
 let failures = 0;
@@ -331,6 +331,114 @@ console.log('\nthe revenue streams join the trunk');
     streamsInto([{ label: 'A', revenue: bn(10) }], 0).nodes.length === 0);
 }
 
+console.log('\na split that adds up only with its negative lines (the user, 2026-12-04)');
+{
+  // Every node that both receives and emits must balance, and the layout must place them.
+  const balanced = (nodes: { key: string }[], links: { from: string; to: string; value: number }[]) => {
+    const inflow = new Map<string, number>();
+    const outflow = new Map<string, number>();
+    for (const l of links) {
+      inflow.set(l.to, (inflow.get(l.to) ?? 0) + l.value);
+      outflow.set(l.from, (outflow.get(l.from) ?? 0) + l.value);
+    }
+    return nodes
+      .filter((n) => inflow.has(n.key) && outflow.has(n.key))
+      .filter((n) => Math.abs((inflow.get(n.key) ?? 0) - (outflow.get(n.key) ?? 0)) > 1)
+      .map((n) => `${n.key} in=${inflow.get(n.key)} out=${outflow.get(n.key)}`);
+  };
+  const flowAt = (rev: number) => buildFlow(new Map<string, number>([
+    ['revenue', rev], ['gross_profit', rev * 0.8], ['operating_income', rev * 0.6],
+    ['pretax_income', rev * 0.6], ['income_tax', rev * 0.1], ['net_income', rev * 0.5],
+  ]));
+
+  // VISA FY2026 as served: $64.22B of revenue lines, client incentives −$18.317B, net $45.903B,
+  // which is reported revenue.
+  const visa = [
+    { label: 'Data processing', revenue: bn(23.374) }, { label: 'Service', revenue: bn(19.918) },
+    { label: 'International transaction', revenue: bn(15.251) }, { label: 'Other', revenue: bn(5.677) },
+    { label: 'Client incentives', revenue: bn(-18.317) },
+  ];
+  const vflow = flowAt(bn(45.903));
+  const v = streamsInto(visa, bn(45.903), bn(45.903));
+  check('Visa is drawn net of its client incentives', v.basis === 'net', `basis=${v.basis}`);
+  const incentive = v.nodes.find((n) => n.label === 'Client incentives');
+  check('...the deduction is its own node, at the filed value, and not marked derived',
+    incentive !== undefined && Math.abs(incentive.value - bn(18.317)) < 1 && !incentive.derived);
+  check('...nothing derived is added where the net meets revenue',
+    !v.nodes.some((n) => n.derived), v.nodes.filter((n) => n.derived).map((n) => n.label).join());
+  const vUnbalanced = balanced([...v.nodes, ...vflow.nodes], [...v.links, ...vflow.links]);
+  check('...and every node balances', vUnbalanced.length === 0, vUnbalanced.join('; '));
+  const vLaid = layoutFlow([...v.nodes, ...vflow.nodes], [...v.links, ...vflow.links], { width: 800, height: 300 });
+  check('...and it lays out rather than vanishing', vLaid.nodes.length === v.nodes.length + vflow.nodes.length,
+    `${vLaid.nodes.length} nodes`);
+  const vValue = new Map([...v.nodes, ...vflow.nodes].map((n) => [n.key, n.value]));
+  check('...reporting every node at its filed figure, never d3\'s max(inflow, outflow)',
+    vLaid.nodes.every((n) => Math.abs(n.value - (vValue.get(n.key) ?? -1)) < 1));
+  check('without its negative line it is still refused, as before',
+    streamsInto(visa.filter((l) => l.revenue > 0), bn(45.903), bn(45.903)).nodes.length === 0);
+
+  // ENEL 2024: lines €103.54B, eliminations −€24.59B, net €78.95B against reported €70.65B. The
+  // gap above revenue is a derived node, so the gross sum still balances.
+  const enel = [
+    { label: 'Generation', revenue: bn(60) }, { label: 'Networks', revenue: bn(43.54) },
+    { label: 'Eliminations', revenue: bn(-24.59) },
+  ];
+  const eflow = flowAt(bn(70.65));
+  const e = streamsInto(enel, bn(70.65), bn(78.95));
+  const other = e.nodes.find((n) => n.key === 'stream:other');
+  check('a net above revenue names the difference as a derived node',
+    e.basis === 'net' && other !== undefined && other.derived &&
+    Math.abs(other.value - bn(78.95 - 70.65)) < 1e3,
+    other ? `${(other.value / 1e9).toFixed(2)}bn` : 'absent');
+  const eUnbalanced = balanced([...e.nodes, ...eflow.nodes], [...e.links, ...eflow.links]);
+  check('...and every node balances', eUnbalanced.length === 0, eUnbalanced.join('; '));
+
+  // FUYAO 2025: lines ¥53.10B, eliminations −¥8.01B, net ¥45.09B against reported ¥45.79B. The
+  // part of revenue no line covers enters revenue as "Not disclosed".
+  const fuyao = [
+    { label: 'Automotive glass', revenue: bn(45) }, { label: 'Float glass', revenue: bn(8.1) },
+    { label: 'Eliminations', revenue: bn(-8.01) },
+  ];
+  const fflow = flowAt(bn(45.79));
+  const f = streamsInto(fuyao, bn(45.79), bn(45.09));
+  const gap = f.nodes.find((n) => n.key === 'stream:undisclosed');
+  check('a net below revenue names the remainder as not disclosed',
+    f.basis === 'net' && gap !== undefined && Math.abs(gap.value - bn(0.7)) < 1e3,
+    gap ? `${(gap.value / 1e9).toFixed(2)}bn` : 'absent');
+  const fUnbalanced = balanced([...f.nodes, ...fflow.nodes], [...f.links, ...fflow.links]);
+  check('...and every node balances', fUnbalanced.length === 0, fUnbalanced.join('; '));
+
+  // A NEGATIVE LINE NEXT TO POSITIVE LINES THAT ALREADY RECONCILE IS NOT A DEDUCTION OF THIS SPLIT:
+  // Samsung-shaped, the positive lines are the filed total and the old gross rule applies. The
+  // small line keeps the net within 1% too, so the two rules disagree only on which comes first.
+  const g = streamsInto(
+    [{ label: 'A', revenue: bn(60) }, { label: 'B', revenue: bn(49) }, { label: 'C', revenue: bn(-0.5) }],
+    bn(100), bn(109));
+  check('positive lines that reconcile keep the gross rule', g.basis === 'disclosed', `basis=${g.basis}`);
+}
+
+console.log('\nthe streams are the flow\'s year');
+{
+  // Enel's FY2024 segments were drawn into its FY2025 revenue (seen 2026-12-06): a split from
+  // another year describes a different statement, so it is not drawn into this one.
+  check('one year is one period', samePeriod('2025-12-31', '2025-12-31'));
+  check('a 52/53-week year end a few days off is the same period', samePeriod('2025-09-27', '2025-09-30'));
+  check('last year\'s split is not this year\'s', !samePeriod('2024-12-31', '2025-12-31'));
+  check('an unknown period is never a match', !samePeriod(null, '2025-12-31') && !samePeriod('2025-12-31', undefined));
+
+  // The user's decision, 2026-12-06: draw the split's own year where its statements are held.
+  const held = ['2023-12-31', '2025-12-31', '2024-12-31'];
+  const older = pickPeriod(held, '2024-12-31');
+  check('an older split draws its own year, with the year before it for Y/Y',
+    older.period === '2024-12-31' && older.prior === '2023-12-31' && older.matched,
+    JSON.stringify(older));
+  const newer = pickPeriod(held, '2026-12-31');
+  check('a split newer than every statement draws the newest year, unmatched',
+    newer.period === '2025-12-31' && !newer.matched, JSON.stringify(newer));
+  const none = pickPeriod(held, null);
+  check('no split draws the newest year', none.period === '2025-12-31' && none.prior === '2024-12-31' && !none.matched);
+}
+
 console.log('\nthe geometry is drawable');
 {
   // THE SPARSE-COLUMN CASE IS THE COMMON ONE. A company with no disclosed segments has no column 0,
@@ -387,7 +495,7 @@ console.log('\nthe geometry is drawable');
     const segs = [{ label: 'A', revenue: rev * 0.6 }, { label: 'B', revenue: rev * 0.49 }];
     const sum = segs.reduce((a, l) => a + l.revenue, 0);
     const g = streamsInto(segs, rev, sum);
-    const laid = layoutFlow([...g.nodes, ...flow.nodes], [...g.links, ...flow.links], 800, 300);
+    const laid = layoutFlow([...g.nodes, ...flow.nodes], [...g.links, ...flow.links], { width: 800, height: 300 });
     check('a gross-basis split lays out rather than vanishing',
       g.basis === 'disclosed' && laid.nodes.length > flow.nodes.length,
       `${laid.nodes.length} nodes, ${laid.columns} columns`);

@@ -22,18 +22,28 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
   // THE COMPANY'S OWN REVENUE, so the breakdown can check the split the way the chart does. This is
   // the SAME query `IncomeFlowSection` runs — identical queryKey, so React Query serves it from
   // cache and no second request is made.
-  const { nodes } = useIncomeFlow(securityId);
-  const revenue = nodes.find((n) => n.key === 'revenue')?.value ?? null;
+  const { flowFor } = useIncomeFlow(securityId);
   const [chosen, setChosen] = useState<SegmentKind | null>(null);
 
   // Falls back to the first disclosed dimension rather than storing it, so a security whose
   // segments arrive after first render does not sit on a stale null.
   const kind = chosen && kinds.includes(chosen) ? chosen : (kinds[0] ?? null);
   const lines = kind ? (byKind.get(kind) ?? []) : [];
+  const period = kind ? (periodByKind.get(kind) ?? null) : null;
+  // THE SPLIT'S OWN YEAR'S REVENUE, never the newest: Enel's FY2024 split was checked against its
+  // FY2025 revenue. Where that year's statements are not held, there is no figure to check against.
+  const split = flowFor(period);
+  const revenue = split.matched
+    ? (split.nodes.find((n) => n.key === 'revenue')?.value ?? null)
+    : null;
 
   return (
     <>
-      <IncomeFlowSection securityId={securityId} streams={lines} />
+      <IncomeFlowSection
+        securityId={securityId}
+        streams={lines}
+        streamsPeriod={period}
+      />
       {!loading && !empty && kind ? (
         <SegmentBreakdown
           kinds={kinds}
@@ -41,7 +51,7 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
           onKindChange={setChosen}
           lines={lines}
           currency={currency}
-          periodEnding={kind ? (periodByKind.get(kind) ?? null) : null}
+          periodEnding={period}
           revenue={revenue}
         />
       ) : null}

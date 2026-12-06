@@ -17,19 +17,26 @@ import { Card, Text } from '@/components/ui';
 
 import { useIncomeFlow } from './api/use-income-flow';
 import { IncomeSankey } from './charts/sankey';
-import { streamsInto } from './income-flow';
+import { streamsInto, type Streams } from './income-flow';
 import { formatMoney } from './money';
 import type { SegmentLine } from './api/use-segments';
 
 export function IncomeFlowSection({
   securityId,
   streams,
+  streamsPeriod,
 }: {
   securityId: string | null | undefined;
   /** The selected dimension's lines, where the filer discloses any. */
   streams?: SegmentLine[];
+  /** The period those lines are for; they are drawn only into a flow of the same period. */
+  streamsPeriod?: string | null;
 }) {
-  const { nodes, links, currency, periodEnding, loading, empty } = useIncomeFlow(securityId);
+  const { flowFor, loading, empty } = useIncomeFlow(securityId);
+  // THE SPLIT'S OWN YEAR (the user's decision, 2026-12-06): where the statements for that year are
+  // held, the flow is drawn for it, so segments and P&L are one statement; otherwise the newest
+  // year's waterfall is drawn without the segment column.
+  const { nodes, links, currency, periodEnding, matched } = flowFor(streamsPeriod);
   // MEASURED, BUT NEVER BLOCKING ON THE MEASUREMENT. Gating the chart on `onLayout` alone means a
   // callback that does not fire leaves a card with a heading and nothing in it, forever — which is
   // what a browser showed. The window gives a usable width on the first render and `onLayout`
@@ -54,7 +61,9 @@ export function IncomeFlowSection({
   // serving view that unioned periods put Apple at 143% of its revenue, and 9 of 18 served splits
   // carry a reconciliation target belonging to a different metric entirely.
   const trunk = nodes.find((n) => n.key === 'revenue')?.value ?? null;
-  const flat = (streams ?? []).filter((l) => l.revenue !== null && l.revenue > 0);
+  // NEGATIVE LINES INCLUDED: an elimination or a client-incentive line can be what makes the split
+  // add up to its filed total, and `streamsInto` draws it as the deduction it is.
+  const flat = matched ? (streams ?? []).filter((l) => l.revenue !== null && l.revenue !== 0) : [];
   // The filed total is a property of the SPLIT, not of a member — every member of one carries the
   // same value, so the first is the split's.
   const filedTotal = flat.find((l) => l.filedTotal !== null)?.filedTotal ?? null;
@@ -97,6 +106,9 @@ export function IncomeFlowSection({
           reader comparing the two would otherwise see an unexplained gap. Naming the basis and the
           size of the gap is what makes the diagram honest rather than merely drawable.
         */}
+        {joined.basis === 'net' && trunk ? (
+          <Text variant="muted" className="mt-2">{netCaption(joined, trunk, currency)}</Text>
+        ) : null}
         {joined.basis === 'disclosed' && trunk ? (
           <Text variant="muted" className="mt-2">
             Segments are drawn against the {formatMoney(joined.disclosed, currency)} the filing
@@ -108,4 +120,21 @@ export function IncomeFlowSection({
       </Card>
     </>
   );
+}
+
+/**
+ * Says which filed lines the segments are stated before, and how far the net they reach is from
+ * reported revenue, so the drawn deductions and any derived remainder explain themselves.
+ */
+function netCaption(joined: Streams, trunk: number, currency: string | null | undefined): string {
+  const named = joined.deductions.map((d) => d.label).join(', ');
+  // The FILED total, which the breakdown below takes its shares of, not our own sum of the lines.
+  const reached = joined.filedTotal ?? joined.net;
+  const gap = reached - trunk;
+  const off = Math.abs(gap) > trunk * 0.01
+    ? ` — ${Math.round((Math.abs(gap) / trunk) * 100)}% ${gap > 0 ? 'above' : 'below'} reported ` +
+      `revenue of ${formatMoney(trunk, currency)}`
+    : '';
+  return `Segments are stated before ${named}, which the filing subtracts to reach ` +
+    `${formatMoney(reached, currency)}${off}.`;
 }

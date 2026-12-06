@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { parseArray } from '@/lib/agent/schemas';
 import { getSupabase } from '@/lib/auth/client';
 
-import { FLOW_METRICS, buildFlow, type MetricsAt } from '../income-flow';
+import { FLOW_METRICS, buildFlow, type MetricsAt, pickPeriod } from '../income-flow';
 import { MarketUnavailableError } from './market-client';
 
 const zMetric = z.looseObject({
@@ -81,9 +81,26 @@ export function useIncomeFlow(securityId: string | null | undefined) {
 
   const flow = buildFlow(at(latest), at(prior));
 
+  /**
+   * The flow for the held period matching `wanted` (a split's period), else the newest: the
+   * segments and the statement they flow into must be one year (`pickPeriod`).
+   */
+  const flowFor = (wanted: string | null | undefined) => {
+    const pick = pickPeriod(periods, wanted);
+    const f = buildFlow(at(pick.period), at(pick.prior));
+    return {
+      nodes: f.nodes,
+      links: f.links,
+      currency: rows.find((r) => r.as_of === pick.period && r.currency_code)?.currency_code ?? null,
+      periodEnding: pick.period ?? null,
+      matched: pick.matched,
+    };
+  };
+
   return {
     nodes: flow.nodes,
     links: flow.links,
+    flowFor,
     currency: rows.find((r) => r.as_of === latest && r.currency_code)?.currency_code ?? null,
     periodEnding: latest ?? null,
     priorPeriod: prior ?? null,
