@@ -50,6 +50,8 @@ console.log('\nSEC — unchanged by the path rule');
 check('an extension member still reads as a name',
   memberLabel('amzn:AmazonWebServicesSegmentMember') === 'Amazon Web Services');
 check('a standard member does too', memberLabel('us-gaap:ProductMember') === 'Product');
+check('a non-segment member keeps its Segment',
+  memberLabel('us-gaap:CorporateNonSegmentMember') === 'Corporate Non Segment', memberLabel('us-gaap:CorporateNonSegmentMember'));
 check('a country member is left alone', memberLabel('dart:USMember') === 'US');
 check('a namespace is never part of the label', !memberLabel('amzn:AmazonWebServicesSegmentMember').includes(':'));
 

@@ -29,7 +29,9 @@ export function memberLabel(code: string): string {
   const head = bare.includes('MemberOf') ? bare.slice(0, bare.indexOf('MemberOf')) : bare;
   return head
     .replace(/Member$/, '')
-    .replace(/Segment$/, '')
+    // `us-gaap:CorporateNonSegmentMember` is a standard member most US filers state, and stripping
+    // its `Segment` rendered it "Corporate Non" (seen on Apple's page, 2026-12-07).
+    .replace(/(?<!Non)Segment$/, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/\s+/g, ' ')
     .trim() || code;
