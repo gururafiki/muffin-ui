@@ -16,6 +16,7 @@ import { useIncomeFlow } from './api/use-income-flow';
 import { useSegments, type SegmentKind } from './api/use-segments';
 import { IncomeFlowSection } from './income-flow-section';
 import { SegmentBreakdown } from './segment-breakdown';
+import { SegmentNoteTablesSection } from './segment-note-tables-section';
 import { SegmentOtherSection } from './segment-other-section';
 
 export function BusinessLines({ securityId }: { securityId: string | null | undefined }) {
@@ -58,6 +59,8 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
       ) : null}
       {/* EVERY FIGURE IS SHOWN (the user's rule, 2026-12-06), including for a filer with no split. */}
       <SegmentOtherSection securityId={securityId} />
+      {/* EVERY TABLE OF THE NOTE (the user, 2026-12-07): those not read, as printed. */}
+      <SegmentNoteTablesSection securityId={securityId} />
     </>
   );
 }
