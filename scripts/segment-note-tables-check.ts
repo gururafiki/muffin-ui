@@ -44,6 +44,7 @@ check('a long table is bounded and says how much is not shown',
 
 console.log('\nWhy a table is not read is said in words');
 check('a skipped table', reasonFor('skipped_kind') === 'Other segment information');
+check('a read table is shown and says so', reasonFor('read') === 'Read into the figures above');
 check('an outcome this app does not know is still shown', reasonFor('something_new') === 'Not read into figures');
 
 console.log(failures === 0 ? '\nALL SEGMENT NOTE TABLE CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);

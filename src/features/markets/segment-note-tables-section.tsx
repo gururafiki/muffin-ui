@@ -24,9 +24,10 @@ export function SegmentNoteTablesSection({ securityId }: { securityId: string | 
       >
         <View className="gap-4">
           <Text variant="muted" className="text-[11px]">
-            Tables the filing{filingDate ? ` of ${filingDate}` : ''} prints in its segment note that
-            are not read into figures above, shown as printed. Their figures are in the filing&apos;s
-            own units and currency.
+            Every table the filing{filingDate ? ` of ${filingDate}` : ''} prints in its segment
+            note, shown as printed. A table marked read is the source of figures above; its other
+            rows and columns appear only here. Figures are in the filing&apos;s own units and
+            currency.
           </Text>
           {tables.map((table) => (
             <View key={table.key} className="gap-1">
