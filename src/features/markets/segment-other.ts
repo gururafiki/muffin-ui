@@ -55,6 +55,9 @@ export interface OtherYear {
 
 export const METRIC_LABEL: Record<string, string> = {
   revenue: 'Revenue',
+  // A segment's revenue before intersegment sales are eliminated, which a filing
+  // prints beside the external revenue the split is served from (Toyota's 計).
+  revenue_including_intersegment: 'Revenue incl. intersegment sales',
   total_income: 'Total income',
   operating_income: 'Operating income',
   cost_of_revenue: 'Cost of revenue',

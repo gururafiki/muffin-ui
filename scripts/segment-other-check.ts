@@ -82,6 +82,15 @@ check(
   'a second split says it is one',
   !!segs?.rows.some((r) => r.label === 'D' && r.detail === 'Another split the filing also states'),
 );
+const gross = groupOtherFigures([
+  fig({ metric: 'revenue_including_intersegment', value: 62 }),
+  fig({ memberCode: 'x:BMember', metric: 'revenue', value: 40 }),
+])[0].groups[0].rows;
+check(
+  'revenue including intersegment sales is named and follows revenue',
+  gross.map((r) => r.metric).join(',') === 'Revenue,Revenue incl. intersegment sales',
+  gross.map((r) => r.metric).join(','),
+);
 check('nothing in, nothing out', groupOtherFigures([]).length === 0);
 
 if (failures) {
