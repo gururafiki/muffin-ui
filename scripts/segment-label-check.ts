@@ -55,13 +55,18 @@ check('a non-segment member keeps its Segment',
 check('a country member is left alone', memberLabel('dart:USMember') === 'US');
 check('a namespace is never part of the label', !memberLabel('amzn:AmazonWebServicesSegmentMember').includes(':'));
 
-console.log('\nCNINFO, EDINET and ESEF — a printed name passes through whole');
+console.log('\nCNINFO, EDINET, ESEF and MOPS — a printed name passes through whole');
 check('a CNINFO name with a unit is not split', memberLabel('cninfo:1.5MW-2MW') === '1.5MW-2MW', memberLabel('cninfo:1.5MW-2MW'));
 check('a CNINFO name with a product code is not split', memberLabel('cninfo:3C数码') === '3C数码', memberLabel('cninfo:3C数码'));
 check('an EDINET name passes through', memberLabel('edinet:自動車事業') === '自動車事業');
 check('an EDINET name ending in a Latin word keeps it', memberLabel('edinet:ICT Segment') === 'ICT Segment', memberLabel('edinet:ICT Segment'));
 check('an ESEF name keeps its camel case', memberLabel('esef:iPhone') === 'iPhone', memberLabel('esef:iPhone'));
 check('a printed name ending in Member keeps it', memberLabel('esef:Other Member') === 'Other Member');
+check('a MOPS name with a Latin code in it passes through',
+  memberLabel('mops:智能系統事業群(iSystem)') === '智能系統事業群(iSystem)', memberLabel('mops:智能系統事業群(iSystem)'));
+check('a MOPS name ending in a camel-case word keeps it',
+  memberLabel('mops:綜合服務事業及其他(AS+andOthers)') === '綜合服務事業及其他(AS+andOthers)',
+  memberLabel('mops:綜合服務事業及其他(AS+andOthers)'));
 check('an XBRL code in a filer namespace is still split', memberLabel('cninfox:FooBarMember') === 'Foo Bar');
 
 console.log('\ndegenerate input');

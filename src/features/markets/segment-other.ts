@@ -70,7 +70,7 @@ export const METRIC_LABEL: Record<string, string> = {
 const METRIC_ORDER = Object.keys(METRIC_LABEL);
 
 /** Namespaces whose codes are printed text, as in `segment-label.ts`. */
-const PRINTED = new Set(['cninfo', 'edinet', 'esef']);
+const PRINTED = new Set(['cninfo', 'edinet', 'esef', 'mops']);
 
 /**
  * An XBRL dimension made legible: `srt:MajorCustomersAxis` -> "Major customers",
