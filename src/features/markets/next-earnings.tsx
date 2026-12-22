@@ -29,7 +29,7 @@ function formatDate(iso: string): string {
 /**
  * "after-hours" -> "after hours"; the provider's hyphenation is not English.
  *
- * AND `not-supplied` IS AN ABSENCE WEARING A VALUE. nasdaq sends it for companies that have not
+ * AND `not-supplied` IS AN ABSENCE WEARING A VALUE. The calendar holds it for companies that have not
  * said whether they report before or after the bell — measured on live rows — and rendering
  * "26 Aug 2026 · not supplied" tells the reader nothing while looking like it means something.
  * Returns null so the caller drops it, exactly as it drops a missing field.
@@ -46,8 +46,16 @@ function quarterLabel(iso: string): string {
   return `${MONTHS[m - 1] ?? ''} ${y}`;
 }
 
-/** Whose figures these are. A code we do not know is shown as it is rather than dropped. */
-const SOURCES: Record<string, string> = { nasdaq: 'Nasdaq', yfinance: 'Yahoo Finance' };
+/**
+ * Whose figures these are. A code we do not know is shown as it is rather than dropped. Yahoo's two
+ * sources (its current quarters and its frozen per-ticker history) read as one provider.
+ */
+const SOURCES: Record<string, string> = {
+  nasdaq: 'Nasdaq',
+  yfinance: 'Yahoo Finance',
+  'yfinance-history': 'Yahoo Finance',
+  'alpha-vantage': 'Alpha Vantage',
+};
 
 /** One quarter: the reported EPS, the estimate before it, and how far it beat or missed. */
 function QuarterRow({ quarter }: { quarter: EarningsQuarter }) {

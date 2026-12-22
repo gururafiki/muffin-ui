@@ -7,9 +7,10 @@
  * that has passed is worse than showing nothing — the reader cannot tell from the date alone that
  * the consensus beside it is now history.
  *
- * Two sources since Phase 6b (2026-11-21): nasdaq's daily calendar for US listings, and Yahoo's next
- * date from the company lane's weekly summaries for everything else. The view picks ONE source per
- * company, so a security with neither has no row, which renders as no section.
+ * Sources: Alpha Vantage's daily calendar for US listings (since 2026-12-22, when nasdaq's front
+ * stopped answering us; nasdaq's rows to 2026-12-17 remain), and Yahoo's next date from the company
+ * lane's weekly summaries for everything else. The view picks ONE row per company, so a security
+ * with none has no row, which renders as no section.
  */
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -61,7 +62,7 @@ export interface EarningsQuarter {
   /** Of the estimate's MAGNITUDE, server-side, so a smaller loss than expected is a positive beat. */
   surprisePct: number | null;
   beat: boolean | null;
-  /** Whose figures these are: `nasdaq` or `yfinance`. One source per company, never mixed. */
+  /** Whose figures these are: `yfinance`, `nasdaq`, `alpha-vantage` or `yfinance-history`. */
   source: string;
 }
 
@@ -71,9 +72,12 @@ export const EARNINGS_QUARTERS = 8;
 /**
  * The last quarters' reported EPS against the estimate that preceded them.
  *
- * `market.security_earnings_history` picks ONE source per company (Phase 6b): nasdaq and Yahoo
- * agree on a quarter's EPS only 65% of the time — ADR ratios and other adjusted bases — so a series
- * mixing them would put two bases side by side. Global where Yahoo covers the company.
+ * `market.security_earnings_history` chooses EACH QUARTER'S row (since 2026-12-22): Yahoo's current
+ * figures first, then nasdaq's (frozen at 2026-12-17), then Alpha Vantage's and Yahoo's frozen
+ * 1993-2025 history. Each row is one provider's actual against that provider's estimate, so the
+ * beat is always right; the bases can differ BETWEEN rows (nasdaq keeps EPS as reported, Yahoo
+ * restates it for splits), which is why every provider shown is named in the footer. Global where
+ * Yahoo covers the company.
  */
 export function useEarningsHistory(securityId: string | null | undefined) {
   const query = useQuery({
