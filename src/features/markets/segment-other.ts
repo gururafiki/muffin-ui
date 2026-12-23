@@ -61,6 +61,9 @@ export const METRIC_LABEL: Record<string, string> = {
   total_income: 'Total income',
   operating_income: 'Operating income',
   cost_of_revenue: 'Cost of revenue',
+  // A Chinese securities firm's expenditure per business line (营业支出), kept
+  // beside its split rather than served as cost of revenue.
+  operating_expenses: 'Operating expenses',
   capital_expenditure: 'Capital expenditure',
   depreciation: 'Depreciation',
   total_assets: 'Assets',
