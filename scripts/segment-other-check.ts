@@ -26,6 +26,7 @@ for (const [code, want] of [
   ['dei:LegalEntityAxis', 'Legal entity'],
   ['ifrs-full:SegmentConsolidationItemsAxis', 'Segment consolidation items'],
   ['edinet:報告セグメント', '報告セグメント'],
+  ['hkex:segments', 'segments'],
 ] as const) {
   check(`${code} -> ${want}`, dimensionLabel(code) === want, dimensionLabel(code));
 }

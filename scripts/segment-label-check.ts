@@ -67,6 +67,10 @@ check('a MOPS name with a Latin code in it passes through',
 check('a MOPS name ending in a camel-case word keeps it',
   memberLabel('mops:綜合服務事業及其他(AS+andOthers)') === '綜合服務事業及其他(AS+andOthers)',
   memberLabel('mops:綜合服務事業及其他(AS+andOthers)'));
+check('a Hong Kong name keeps its capitals and its last word',
+  memberLabel('hkex:FinTech and Business Services') === 'FinTech and Business Services' &&
+  memberLabel('hkex:Mining segment') === 'Mining segment' && memberLabel('hkex:6-APA') === '6-APA',
+  memberLabel('hkex:FinTech and Business Services'));
 check('an XBRL code in a filer namespace is still split', memberLabel('cninfox:FooBarMember') === 'Foo Bar');
 
 console.log('\ndegenerate input');

@@ -14,7 +14,7 @@
  * THEY ARE NEVER SUMMED. Each is a figure in its own right, and adding two of them is how a split
  * gets counted twice; the caption says so, and nothing here totals a group.
  */
-import { memberLabel } from './segment-label';
+import { memberLabel, PRINTED } from './segment-label';
 
 /** One row of `market.security_segment_other`, as the hook hands it over. */
 export interface OtherFigure {
@@ -71,9 +71,6 @@ export const METRIC_LABEL: Record<string, string> = {
   goodwill: 'Goodwill',
 };
 const METRIC_ORDER = Object.keys(METRIC_LABEL);
-
-/** Namespaces whose codes are printed text, as in `segment-label.ts`. */
-const PRINTED = new Set(['cninfo', 'edinet', 'esef', 'mops']);
 
 /**
  * An XBRL dimension made legible: `srt:MajorCustomersAxis` -> "Major customers",

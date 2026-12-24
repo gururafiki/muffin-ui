@@ -10,13 +10,13 @@
  * member codes are the filer's own extension in its own namespace, so most lines land here — but a
  * code is not a name, and this only makes one readable.
  */
-/** Namespaces whose members are printed text, not XBRL codes. */
-const PRINTED = new Set(['cninfo', 'edinet', 'esef', 'mops']);
+/** Namespaces whose members and axes are printed text, not XBRL codes. */
+export const PRINTED = new Set(['cninfo', 'edinet', 'esef', 'hkex', 'mops']);
 
 export function memberLabel(code: string): string {
   const colon = code.indexOf(':');
   const bare = colon >= 0 ? code.slice(colon + 1) : code;
-  // A NAME A READER COPIED FROM A PRINTED TABLE IS ALREADY A NAME. CNINFO, EDINET, ESEF and MOPS members
+  // A NAME A READER COPIED FROM A PRINTED TABLE IS ALREADY A NAME. The members of these namespaces
   // are the row or column text of a report's own table (`cninfo:3C数码`, `edinet:自動車事業`), not an
   // XBRL code, so splitting them at a case change damages them: measured 2026-11-27, 142 of 25,521
   // CNINFO members rendered as "1.5 MW", "10 G/25 G光模块" and "3 C数码".
