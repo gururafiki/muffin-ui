@@ -160,5 +160,25 @@ const check = (ok: boolean, label: string, detail = '') => {
     'a signed sum that reconciles to nothing does not rescue the split', `basis=${stray.basis}`);
 }
 
+// ARCH CAPITAL FY2025: premiums by segment and no segment revenue. They are shares of the premiums
+// the filing states, whatever revenue is held: its revenue is larger, and against it Reinsurance
+// would read 43.0% rather than 47.6%.
+{
+  const none = { revenue: null, totalIncome: null };
+  const arch = [8_122, 7_771, 1_172].map((premiums) => ({ ...none, premiums }));
+  const measure = segmentMeasure(arch);
+  check(measure === 'premiums' && MEASURE_LABEL[measure] === 'Premiums',
+    'a split that states only premiums is drawn and labelled as premiums', measure);
+  const disclosed = arch.reduce((a, l) => a + (figureOf(l, measure) ?? 0), 0);
+  const r = shareBasis({
+    revenue: companyFigure(measure, 18_900), disclosed, filedTotal: 17_065, net: disclosed,
+  });
+  const share = (8_122 / (r.total as number)) * 100;
+  check(r.basis === 'filed' && Math.abs(share - 47.59) < 0.01,
+    'and its shares are of the premiums, never of revenue', `${share.toFixed(2)}%`);
+  check(segmentMeasure([{ revenue: 5, totalIncome: null, premiums: 9 }]) === 'revenue',
+    'premiums never take the place of a revenue split');
+}
+
 console.log(failures === 0 ? '\nSHARE BASIS CHECK PASSED' : `\n${failures} CHECK(S) FAILED`);
 if (failures > 0) process.exit(1);

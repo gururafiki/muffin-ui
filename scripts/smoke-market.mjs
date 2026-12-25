@@ -419,6 +419,23 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
         body: JSON.stringify(rows),
       });
     }
+    if (u.includes('/supabase/rest/v1/security_segment_premiums')) {
+      seen.push(u);
+      const line = (member_code, premiums) => ({
+        axis: 'us-gaap:StatementBusinessSegmentsAxis', kind: 'business', member_code, premiums,
+        reconciled_to: 17_065_000_000, currency_code: 'USD', period_ending: '2025-12-31',
+      });
+      return r.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(mockRows ? [
+          line('x:ReinsuranceUnitMember', 8_122_000_000),
+          line('x:InsuranceUnitMember', 7_771_000_000),
+          line('x:MortgageUnitMember', 1_172_000_000),
+        ] : []),
+      });
+    }
     if (u.includes('/supabase/rest/v1/symbol_alias')) {
       seen.push(u);
       const old = /symbol=eq\.OLDAPL\b/.test(decodeURIComponent(u));
@@ -1121,6 +1138,12 @@ try {
       (body.match(/Market cap.{0,12}/) || [])[0] ?? 'no market cap line');
     check('market cap is not labelled by the legacy field', !has(body, 'Market cap £'));
     check('the agent launchers survive', has(body, 'Investor Council') || has(body, 'Criteria'));
+
+    // --- an insurer's premiums, a section of their own --------------------------
+    check('premiums were read from their own view', seen.some((u) => u.includes('/security_segment_premiums')));
+    check('a premium line renders with its share of the premiums', /\$8\.12B · 47\.6%/.test(body),
+      (body.match(/Reinsurance.{0,30}/) || [])[0] ?? 'no Reinsurance line');
+    check('and the page says they are not revenue', has(body, 'This is not its revenue'));
 
     // --- past runs for this ticker --------------------------------------------
     check('threads were searched', seen.some((u) => u.includes('/threads/search')));

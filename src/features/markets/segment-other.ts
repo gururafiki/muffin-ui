@@ -59,6 +59,7 @@ export const METRIC_LABEL: Record<string, string> = {
   // prints beside the external revenue the split is served from (Toyota's 計).
   revenue_including_intersegment: 'Revenue incl. intersegment sales',
   total_income: 'Total income',
+  premiums: 'Premiums',
   operating_income: 'Operating income',
   cost_of_revenue: 'Cost of revenue',
   // A Chinese securities firm's expenditure per business line (营业支出), kept
