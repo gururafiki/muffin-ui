@@ -381,7 +381,8 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
       // currency. Answering only the first left `securityId` undefined, which silently disabled
       // every section keyed on it — the dividends panel simply never asked for its data.
       const bySymbol = /symbol=eq\.([A-Z.]+)/.exec(decoded)?.[1];
-      if (mockRows && bySymbol) {
+      // An OLD ticker names no company here; `symbol_alias` below says where it leads.
+      if (mockRows && bySymbol && bySymbol !== 'OLDAPL') {
         return r.respond({
           status: 200,
           contentType: 'application/json',
@@ -416,6 +417,16 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
         contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' },
         body: JSON.stringify(rows),
+      });
+    }
+    if (u.includes('/supabase/rest/v1/symbol_alias')) {
+      seen.push(u);
+      const old = /symbol=eq\.OLDAPL\b/.test(decodeURIComponent(u));
+      return r.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(mockRows && old ? [{ symbol: 'OLDAPL', current_symbol: 'AAPL' }] : []),
       });
     }
     if (u.includes('/supabase/rest/v1/fund_sector_weight')) {
@@ -1042,6 +1053,17 @@ try {
 
     check('an under-classified fund is NOT drawn as fact', !has(body, 'S&P 500'));
     check('it falls back to the sample badge', has(body, 'sample'));
+    check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
+    await page.close();
+    server.close();
+  }
+  // --- 5b. An old ticker leads to the company it named -------------------------
+  {
+    const { server, port } = await serve({ supabase: true });
+    console.log('\nstock page (an old ticker)');
+    const { page, body, errors } = await openPage(browser, port, '/stock/OLDAPL', { mockRows: true });
+    check('the page moved to the current symbol', new URL(page.url()).pathname === '/stock/AAPL', page.url());
+    check('and shows that company', has(body, 'Apple Inc.'));
     check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
     await page.close();
     server.close();
