@@ -259,8 +259,9 @@ export function SegmentBreakdown({
 
         {measure === 'total_income' ? (
           <Text variant="muted" className="text-[11px]">
-            A bank&rsquo;s business lines, as its filing states them: total income (gross operating
-            profit), not revenue. Shares are of the total the filing reports for these lines.
+            A bank&rsquo;s business lines: total income (gross operating profit), not revenue. Where
+            its filing prints no such total, it is the sum of the income lines it does print. Shares
+            are of the bank&rsquo;s own total.
           </Text>
         ) : null}
 

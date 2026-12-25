@@ -11,7 +11,7 @@
  * code is not a name, and this only makes one readable.
  */
 /** Namespaces whose members and axes are printed text, not XBRL codes. */
-export const PRINTED = new Set(['cninfo', 'edinet', 'esef', 'hkex', 'mops']);
+export const PRINTED = new Set(['cninfo', 'cvm', 'edinet', 'esef', 'hkex', 'mops']);
 
 export function memberLabel(code: string): string {
   const colon = code.indexOf(':');

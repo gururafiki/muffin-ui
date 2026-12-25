@@ -57,6 +57,7 @@ const zLine = z.looseObject({
   total_income: z.coerce.number().nullish(),
   currency_code: z.string().nullish(),
   period_ending: z.string().nullish(),
+  source_code: z.string().nullish(),
 });
 
 const zNested = z.looseObject({
@@ -143,7 +144,7 @@ export function useSegments(securityId: string | null | undefined) {
         .select(
           'axis,kind,member_code,member_label,concept_name,revenue,operating_income,reconciled_to,' +
             'capital_expenditure,depreciation,total_assets,long_lived_assets,goodwill,operating_margin_pct,' +
-            'revenue_share_pct,total_income,currency_code,period_ending',
+            'revenue_share_pct,total_income,currency_code,period_ending,source_code',
         )
         .eq('security_id', securityId as string)
         .order('revenue', { ascending: false, nullsFirst: false })
@@ -236,6 +237,8 @@ export function useSegments(securityId: string | null | undefined) {
      * switching the dimension changed the numbers and not the caption.
      */
     periodByKind,
+    /** Whose filing the lines come from: one regulator per company (`segment-source.ts`). */
+    sources: [...new Set((query.data?.flat ?? []).map((r) => r.source_code ?? null))],
     loading: query.isPending && !!securityId,
     // PENDING IS NOT MISSING. 66 securities have business lines against ~12,000 in the universe,
     // so "nothing yet" is by far the common state and must not flash on every stock page.

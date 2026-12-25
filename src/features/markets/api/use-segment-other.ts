@@ -28,6 +28,7 @@ const zOther = z.looseObject({
   value: z.coerce.number(),
   currency_code: z.string().nullish(),
   partition_id: z.coerce.number(),
+  source_code: z.string().nullish(),
 });
 
 export function useSegmentOther(securityId: string | null | undefined) {
@@ -41,7 +42,7 @@ export function useSegmentOther(securityId: string | null | undefined) {
         .from('security_segment_other')
         .select(
           'axis,kind,member_code,member_label,parent_member,qualifiers,metric_code,period_type,' +
-            'period_ending,value,currency_code,partition_id',
+            'period_ending,value,currency_code,partition_id,source_code',
         )
         .eq('security_id', securityId as string)
         .order('period_ending', { ascending: false });
@@ -73,6 +74,7 @@ export function useSegmentOther(securityId: string | null | undefined) {
   return {
     years: groupOtherFigures(figures),
     count: figures.length,
+    sources: [...new Set((query.data ?? []).map((r) => r.source_code ?? null))],
     // A DISABLED QUERY IS NOT A PENDING ONE: see `use-segments.ts`.
     loading: query.isPending && !!securityId,
   };

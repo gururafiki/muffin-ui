@@ -12,16 +12,30 @@
  */
 import { useState } from 'react';
 
+import { Text } from '@/components/ui';
+
 import { useIncomeFlow } from './api/use-income-flow';
+import { useSegmentNoteTables } from './api/use-segment-note-tables';
+import { useSegmentOther } from './api/use-segment-other';
 import { useSegments, type SegmentKind } from './api/use-segments';
 import { IncomeFlowSection } from './income-flow-section';
 import { PremiumsSection } from './premiums-section';
 import { SegmentBreakdown } from './segment-breakdown';
 import { SegmentNoteTablesSection } from './segment-note-tables-section';
 import { SegmentOtherSection } from './segment-other-section';
+import { segmentSource } from './segment-source';
 
 export function BusinessLines({ securityId }: { securityId: string | null | undefined }) {
-  const { kinds, byKind, currency, periodByKind, loading, empty } = useSegments(securityId);
+  const { kinds, byKind, currency, periodByKind, sources, loading, empty } = useSegments(securityId);
+  // THE SAME QUERIES THE TWO SECTIONS BELOW RUN, served from cache: a company with no split still
+  // shows its filing's other figures, and those need their source named too.
+  const other = useSegmentOther(securityId);
+  const tables = useSegmentNoteTables(securityId);
+  const source = segmentSource([
+    ...sources,
+    ...(other.count > 0 ? other.sources : []),
+    ...(tables.tables.length > 0 ? tables.sources : []),
+  ]);
   // THE COMPANY'S OWN REVENUE, so the breakdown can check the split the way the chart does. This is
   // the SAME query `IncomeFlowSection` runs — identical queryKey, so React Query serves it from
   // cache and no second request is made.
@@ -63,6 +77,11 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
       <SegmentOtherSection securityId={securityId} />
       {/* EVERY TABLE OF THE NOTE (the user, 2026-12-07): those not read, as printed. */}
       <SegmentNoteTablesSection securityId={securityId} />
+      {source ? (
+        <Text variant="muted" className="mt-2 text-[11px]">
+          {source}
+        </Text>
+      ) : null}
     </>
   );
 }
