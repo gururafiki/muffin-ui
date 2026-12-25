@@ -91,6 +91,8 @@ export interface SegmentLine {
    * `revenue` is null; `segment-measure.ts` decides which of the two a split is drawn in.
    */
   totalIncome: number | null;
+  /** An insurer's premiums, on a line of `usePremiums` and nowhere else. */
+  premiums?: number | null;
   operatingIncome: number | null;
   capex: number | null;
   depreciation: number | null;

@@ -46,6 +46,7 @@ export function SegmentBreakdown({
   currency,
   periodEnding,
   revenue,
+  title = 'Business lines',
 }: {
   kinds: SegmentKind[];
   kind: SegmentKind;
@@ -55,6 +56,8 @@ export function SegmentBreakdown({
   periodEnding: string | null;
   /** The company's own revenue, to check the split against. Null where it is not held. */
   revenue: number | null;
+  /** The section's heading: an insurer's premiums are drawn by this component under their own. */
+  title?: string;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -124,7 +127,7 @@ export function SegmentBreakdown({
   return (
     <>
       <View className="mt-5 flex-row items-baseline justify-between">
-        <Text variant="label">Business lines</Text>
+        <Text variant="label">{title}</Text>
         {periodEnding ? <Text variant="muted">FY {periodEnding.slice(0, 4)}</Text> : null}
       </View>
 
@@ -261,6 +264,13 @@ export function SegmentBreakdown({
           </Text>
         ) : null}
 
+        {measure === 'premiums' ? (
+          <Text variant="muted" className="text-[11px]">
+            Premiums earned: what the insurer charged for the cover it gave in the year. This is not
+            its revenue, which also holds what its investments earned.
+          </Text>
+        ) : null}
+
         {lossMaking.length > 0 ? (
           <Text variant="muted" className="text-[11px]">
             {lossMaking.length === 1
@@ -342,7 +352,7 @@ export function SegmentBreakdown({
 
         {showUndisclosed ? (
           <Text variant="muted" className="text-[11px]">
-            {formatMoney(undisclosed, currency)} of revenue is not broken out —
+            {formatMoney(undisclosed, currency)} of {measureLabel.toLowerCase()} is not broken out —
             filers disclose only the lines they consider material.
           </Text>
         ) : null}
