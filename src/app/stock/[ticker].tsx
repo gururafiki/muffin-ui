@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -98,6 +98,12 @@ export default function StockScreen() {
         <StockSkeleton />
       </Screen>
     );
+  }
+
+  // An earlier name of a company we show under another symbol: a saved link, or a run's own ticker.
+  // Replaces rather than pushes, so Back does not land on the old name and bounce here again.
+  if (detail.movedTo) {
+    return <Redirect href={{ pathname: '/stock/[ticker]', params: { ticker: detail.movedTo } }} />;
   }
 
   return (

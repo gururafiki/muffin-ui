@@ -16,10 +16,13 @@ import { parseArray } from '@/lib/agent/schemas';
 import { getSupabase } from '@/lib/auth/client';
 
 import { MarketUnavailableError } from './market-client';
+import { aliasedIds } from './symbol-alias';
 
 /** Below this a query matches thousands of rows and means nothing. */
 const MIN_QUERY = 2;
 const LIMIT = 25;
+/** How many companies a ticker prefix may add under another symbol than the one they are shown by. */
+const ALIAS_LIMIT = 5;
 /**
  * How many DIRECTORY hits to show under the tracked ones.
  *
@@ -87,10 +90,31 @@ async function searchSecurities(query: string): Promise<SecurityHit[]> {
   const q = sanitise(query);
   if (q.length < MIN_QUERY) return [];
 
-  const { data, error } = await supabase
-    .schema('market')
+  const market = supabase.schema('market');
+  const select = 'security_id,name,symbol,sector_id,country_iso2';
+  // BY ANOTHER SYMBOL TOO. A company is shown under the symbol its price comes from, and someone who
+  // knows Tencent as `TCTZF` types that. The two lookups run beside each other; a failed alias one
+  // costs only its own hits.
+  const aliased = market
+    .from('symbol_alias')
+    .select('symbol,current_symbol,security_id')
+    .ilike('symbol', `${q}%`)
+    .order('symbol')
+    .limit(ALIAS_LIMIT)
+    .then(async ({ data: aliases }) => {
+      const ids = aliasedIds(aliases);
+      if (ids.length === 0) return [];
+      const { data: rows } = await market
+        .from('security_current')
+        .select(select)
+        .in('security_type_code', SEARCHABLE_TYPES)
+        .in('security_id', ids);
+      return rows ?? [];
+    });
+
+  const { data, error } = await market
     .from('security_current')
-    .select('security_id,name,symbol,sector_id,country_iso2')
+    .select(select)
     .in('security_type_code', SEARCHABLE_TYPES)
     // Symbol first in the OR so an exact ticker still matches, but ordering is by name below —
     // PostgREST cannot rank, so a stable alphabetical order beats an arbitrary one.
@@ -99,7 +123,9 @@ async function searchSecurities(query: string): Promise<SecurityHit[]> {
     .limit(LIMIT);
   if (error) throw new Error(`market.security_current search failed: ${error.message}`);
 
-  return parseArray(zRow, data ?? [], 'security search').map((r) => ({
+  const known = new Set((data ?? []).map((r) => r.security_id as string));
+  const others = (await aliased).filter((r) => !known.has(r.security_id as string));
+  return parseArray(zRow, [...others, ...(data ?? [])], 'security search').map((r) => ({
     id: r.security_id,
     name: r.name,
     symbol: r.symbol ?? null,

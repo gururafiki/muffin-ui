@@ -17,6 +17,7 @@ import { getSupabase } from '@/lib/auth/client';
 import { MarketUnavailableError, zPerformanceRow, type PerformanceRow } from './market-client';
 import { PERIODS, type Period } from './periods';
 import { zInstrument, type Instrument } from './market-instruments';
+import { currentSymbol } from './symbol-alias';
 
 async function fetchInstrument(symbol: string) {
   const supabase = getSupabase();
@@ -102,14 +103,31 @@ async function fetchInstrument(symbol: string) {
     }
   }
 
+  // ANOTHER NAME FOR A COMPANY. A company is shown under the symbol its price comes from (the user,
+  // 2026-12-25), so a link saved under an earlier one (`TCTZF` for Tencent, now `0700.HK`) finds no
+  // row above. Asked only on a miss, and a failure here is a miss: the page then says it does not
+  // know the ticker, which is what it said before there were aliases.
+  let movedTo: string | null = null;
+  if (!instrument) {
+    const { data } = await market
+      .from('symbol_alias')
+      .select('symbol,current_symbol')
+      .eq('symbol', symbol)
+      .limit(1);
+    movedTo = currentSymbol(data, symbol);
+  }
+
   return {
     instrument,
+    movedTo,
     performance: parseArray(zPerformanceRow, performance.data ?? [], 'market.performance'),
   };
 }
 
 export interface InstrumentDetail {
   instrument: Instrument | null;
+  /** The symbol this company is shown under now, when the one asked for is an earlier name of it. */
+  movedTo: string | null;
   /** Period -> change %, only for periods the server actually has. */
   returns: { period: Period; changePct: number }[];
   asOf: Date | null;
@@ -147,6 +165,7 @@ export function useInstrument(symbol: string): InstrumentDetail {
 
   return {
     instrument,
+    movedTo: query.data?.movedTo ?? null,
     returns,
     asOf: newest === null ? null : new Date(newest),
     source: rows.find((r) => r.source)?.source ?? null,
