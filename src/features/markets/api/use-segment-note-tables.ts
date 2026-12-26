@@ -19,6 +19,7 @@ const zTable = z.looseObject({
   kind: z.string().nullish(),
   outcome: z.string(),
   filing_date: z.string().nullish(),
+  source_code: z.string().nullish(),
 });
 
 export function useSegmentNoteTables(securityId: string | null | undefined) {
@@ -30,7 +31,7 @@ export function useSegmentNoteTables(securityId: string | null | undefined) {
       const { data, error } = await supabase
         .schema('market')
         .from('security_segment_note_table')
-        .select('position,heading,rows,kind,outcome,filing_date')
+        .select('position,heading,rows,kind,outcome,filing_date,source_code')
         .eq('security_id', securityId as string)
         .order('position');
       if (error) throw new Error(`market.security_segment_note_table read failed: ${error.message}`);
@@ -55,6 +56,7 @@ export function useSegmentNoteTables(securityId: string | null | undefined) {
       })),
     ),
     filingDate: rows[0]?.filing_date ?? null,
+    sources: [...new Set(rows.map((r) => r.source_code ?? null))],
     // A DISABLED QUERY IS NOT A PENDING ONE: see `use-segments.ts`.
     loading: query.isPending && !!securityId,
   };

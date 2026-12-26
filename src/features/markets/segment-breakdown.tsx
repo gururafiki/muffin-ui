@@ -244,8 +244,10 @@ export function SegmentBreakdown({
           <Text variant="muted" className="text-[11px]">
             Shares are of the {formatMoney(revTotal, currency)} the filing totals these lines to,
             {' '}{Math.round(((revTotal - companyRevenue) / companyRevenue) * 100)}% above reported
-            revenue of {formatMoney(companyRevenue, currency)} — usually segments disclosed before
-            intersegment eliminations.
+            revenue of {formatMoney(companyRevenue, currency)}.{' '}
+            {revTotal > companyRevenue * 1.6
+              ? 'They count sales between its own segments, or a business it does not consolidate.'
+              : 'Usually they are stated before sales between segments, or sales taxes, come off.'}
           </Text>
         ) : null}
 
@@ -259,8 +261,9 @@ export function SegmentBreakdown({
 
         {measure === 'total_income' ? (
           <Text variant="muted" className="text-[11px]">
-            A bank&rsquo;s business lines, as its filing states them: total income (gross operating
-            profit), not revenue. Shares are of the total the filing reports for these lines.
+            A bank&rsquo;s business lines: total income (gross operating profit), not revenue. Where
+            its filing prints no such total, it is the sum of the income lines it does print. Shares
+            are of the bank&rsquo;s own total.
           </Text>
         ) : null}
 

@@ -113,8 +113,8 @@ export function IncomeFlowSection({
           <Text variant="muted" className="mt-2">
             Segments are drawn against the {formatMoney(joined.disclosed, currency)} the filing
             totals them to — {Math.round(((joined.disclosed - trunk) / trunk) * 100)}% above
-            reported revenue of {formatMoney(trunk, currency)}, which usually means the filer
-            discloses segments before intersegment eliminations.
+            reported revenue of {formatMoney(trunk, currency)}. Usually they are stated before sales
+            between segments, or sales taxes, come off.
           </Text>
         ) : null}
       </Card>
