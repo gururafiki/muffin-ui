@@ -115,14 +115,17 @@ export function formatMoney(value: number, currency: string | null | undefined):
  * instead of through one shared `pct()`, which once put NVIDIA on the deployed page at a 46%
  * dividend yield.
  *
- * Two decimals normally, four when the amount is small enough that two would round it away — some
- * issuers pay fractions of a cent, and a dividend shown as 0.00 reads as "no dividend".
+ * Two decimals normally, four or more when the amount is small enough that two would round it away:
+ * some issuers pay fractions of a cent, and a dividend shown as 0.00 reads as "no dividend". Two
+ * figures always show, since a company that has split many times once earned hundredths of a cent on
+ * today's share: NVIDIA's quarters of 1999 read "0.00 vs 0.00 est.".
  *
  * With NO currency the number is left unlabelled, exactly as `formatMoney` does: defaulting to
  * dollars is how the Alibaba bug started, and dividends here are genuinely multi-currency.
  */
 export function formatPerShare(value: number, currency: string | null | undefined): string {
-  const digits = Math.abs(value) < 0.01 && value !== 0 ? 4 : 2;
+  const size = Math.abs(value);
+  const digits = size > 0 && size < 0.01 ? Math.min(8, Math.max(4, 1 - Math.floor(Math.log10(size)))) : 2;
   const plain = value.toFixed(digits);
 
   const code =

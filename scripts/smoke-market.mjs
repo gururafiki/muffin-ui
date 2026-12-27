@@ -560,7 +560,13 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
               estimate: 1.25, surprise_pct: -4.0, beat: false, source_code: 'yfinance' },
             { period_ending: '2025-12-31', reported_date: null, actual: 0.9,
               estimate: null, surprise_pct: null, beat: null, source_code: 'yfinance' },
-          ];
+            // Seven older ones, from Yahoo's long history. The page asks for nine and shows eight; the
+            // two oldest are reached by "Show earlier quarters".
+            ...['2025-09-30', '2025-06-30', '2025-03-31', '2024-12-31', '2024-09-30', '2024-06-30', '1993-03-31'].map(
+              (period_ending) => ({ period_ending, reported_date: null, actual: period_ending < '2000' ? 0.00042 : 0.5,
+                estimate: period_ending < '2000' ? 0.00034 : 0.4,
+                surprise_pct: 25.0, beat: true, source_code: 'yfinance-history' })),
+          ].slice(0, Number(/limit=([0-9]+)/.exec(u)?.[1] ?? 1000));
       return r.respond({
         status: 200,
         contentType: 'application/json',
@@ -588,19 +594,6 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
         body: JSON.stringify(rows),
       });
     }
-    // The income statement by year. Asked without a period type, the view answers with quarters among
-    // the years, so the fixture does too: 109.42bn is a quarter, and must not appear.
-    if (u.includes('/supabase/rest/v1/security_statement_current')) {
-      seen.push(u);
-      const row = (period_ending, period_type, revenue) => ({ period_ending, period_type,
-        reporting_currency: 'USD', source_code: 'sec-xbrl', data: { revenue, net_income: revenue / 4 } });
-      const years = [row('2026-09-26', 'annual', 478834000000), row('2025-09-27', 'annual', 416161000000)];
-      const rows = !mockRows ? [] : u.includes('period_type=eq.annual')
-        ? years
-        : [years[0], row('2026-06-27', 'quarter', 109417000000), years[1]];
-      return r.respond({ status: 200, contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rows) });
-    }
     // The statement tables, read from the METRIC layer rather than statement jsonb.
     //
     // The fixture gives one line a GAP — `research_and_development` reports in 2025 and not 2024 —
@@ -609,6 +602,20 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
     // `$` on a KRW figure is the Alibaba bug and the panel must label what it is told.
     if (u.includes('/supabase/rest/v1/security_metric_series')) {
       seen.push(u);
+      // The income statement by year asks for four lines of the yearly rows. Without the period type
+      // the view answers with quarters among the years, so the fixture does too: 109.42bn is a quarter
+      // and must not appear. The older year has no gross profit: the view has no row for it, and the
+      // section must drop the line, not show "$0".
+      if (u.includes('metric_code=in.')) {
+        const row = (metric_code, as_of, value, period_type = 'annual') => ({ metric_code, as_of, value, period_type,
+          currency_code: 'USD', source_code: 'sec-xbrl' });
+        const all = [row('revenue', '2026-09-26', 478834000000), row('gross_profit', '2026-09-26', 226000000000),
+          row('net_income', '2026-09-26', 119708500000), row('revenue', '2026-06-27', 109417000000, 'quarter'),
+          row('revenue', '2025-09-27', 416161000000), row('net_income', '2025-09-27', 104040250000)];
+        const rows = !mockRows ? [] : u.includes('period_type=eq.annual') ? all.filter((x) => x.period_type === 'annual') : all;
+        return r.respond({ status: 200, contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rows) });
+      }
       const cat = /category=eq\.([a-z_]+)/.exec(u)?.[1] ?? 'income_statement';
       if (!mockRows || cat !== 'income_statement') {
         return r.respond({ status: 200, contentType: 'application/json',
@@ -1198,6 +1205,8 @@ try {
     check('a quarter with no estimate gives no verdict', has(body, 'no estimate'));
     check('the estimate is shown beside the actual', has(body, 'vs 1.25 est.'));
     check('the source is named', has(body, 'Source: Yahoo Finance') && !has(body, 'Source: Nasdaq'));
+    check('eight quarters at first, and the rest offered', has(body, 'Dec 2024') && has(body, 'Sep 2024')
+      && !has(body, 'Jun 2024') && !has(body, 'Mar 1993') && has(body, 'Show earlier quarters'));
 
     // --- peers ----------------------------------------------------------------------
     check('the peer list was read', seen.some((u) => u.includes('security_peers')));
@@ -1219,6 +1228,10 @@ try {
       && has(body, '$478.83B') && has(body, '$416.16B'));
     check('and no quarter among them', !has(body, '$109.42B'));
     check('and names who filed it', has(body, 'USD · SEC filings'));
+    const years = body.slice(body.search(/Income statement by year/i), body.search(/Income statement by year/i) + 400);
+    check('a line a year does not state is left out, never zero', has(years, '$226.00B') && !/\$0(?![.\d])/.test(years),
+      years.replace(/\s+/g, ' ').slice(0, 160));
+    check('the raw statement is no longer read', !seen.some((u) => u.includes('security_statement_current')));
     check('all three statements are offered',
       has(body, 'Income') && has(body, 'Balance') && has(body, 'Cash flow'));
     // MONEY CARRIES ITS CURRENCY. A KRW figure rendered with `$` is the Alibaba bug — 1.02 trillion
@@ -1351,6 +1364,22 @@ try {
     await new Promise((r) => setTimeout(r, 1200));
     const after = await page.evaluate(() => document.body.innerText);
     check('switching range changes the chart window', after !== before);
+    // The rest of the quarters, on request. The section must stay while they load.
+    const press = (label) => page.evaluate((wanted) => {
+      const el = [...document.querySelectorAll('[role="button"]')].find((x) => x.textContent?.trim() === wanted);
+      el?.click();
+      return Boolean(el);
+    }, label);
+    check('earlier quarters can be asked for', await press('Show earlier quarters'));
+    check('the section stays while they load', has(await page.evaluate(() => document.body.innerText), 'Recent quarters'));
+    await new Promise((r) => setTimeout(r, 1200));
+    const longer = await page.evaluate(() => document.body.innerText);
+    check('and the oldest is shown', has(longer, 'Mar 1993') && has(longer, 'Jun 2024'));
+    check('a fraction of a cent is not rounded to zero', has(longer, '0.00042 vs 0.00034 est.'));
+    check('with what older figures stand on', has(longer, 'before a share split'));
+    await press('Show recent quarters only');
+    await new Promise((r) => setTimeout(r, 600));
+    check('and put away again', !has(await page.evaluate(() => document.body.innerText), 'Mar 1993'));
     check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 
     if (process.env.SCREENSHOT_STOCK) {

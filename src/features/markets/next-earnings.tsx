@@ -10,12 +10,19 @@
  * UTC midnight, so a reader west of Greenwich sees the 25th — an earnings date off by one is a
  * different trading day, which is the only thing anyone uses this for.
  */
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { Card, Text } from '@/components/ui';
 import { palette } from '@/theme/colors';
 
-import { type EarningsQuarter, useEarningsHistory, useNextEarnings } from './api/use-next-earnings';
+import {
+  EARNINGS_QUARTERS,
+  type EarningsQuarter,
+  useEarningsHistory,
+  useNextEarnings,
+} from './api/use-next-earnings';
+import { formatPerShare } from './money';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -71,9 +78,9 @@ function QuarterRow({ quarter }: { quarter: EarningsQuarter }) {
         {quarterLabel(quarter.periodEnding)}
       </Text>
       <Text variant="body" className="flex-1 tabular-nums">
-        {actual === null ? '—' : actual.toFixed(2)}
+        {actual === null ? '—' : formatPerShare(actual, null)}
         {estimate === null ? '' : (
-          <Text variant="muted">{` vs ${estimate.toFixed(2)} est.`}</Text>
+          <Text variant="muted">{` vs ${formatPerShare(estimate, null)} est.`}</Text>
         )}
       </Text>
       {verdict ? (
@@ -89,7 +96,8 @@ function QuarterRow({ quarter }: { quarter: EarningsQuarter }) {
 
 export function NextEarnings({ securityId }: { securityId: string | null | undefined }) {
   const { earnings, loading } = useNextEarnings(securityId);
-  const { quarters, loading: historyLoading } = useEarningsHistory(securityId);
+  const [all, setAll] = useState(false);
+  const { quarters, hasEarlier, loading: historyLoading } = useEarningsHistory(securityId, all);
 
   // A company may have a date and no history, history and no date, or neither. No section rather
   // than an empty one — the rule every panel here follows.
@@ -102,12 +110,27 @@ export function NextEarnings({ securityId }: { securityId: string | null | undef
   return (
     <>
       {earnings ? <DateCard earnings={earnings} last={last} /> : null}
-      {quarters.length > 0 ? <RecentQuarters quarters={quarters} /> : null}
+      {quarters.length > 0 ? (
+        <RecentQuarters
+          quarters={quarters}
+          onToggle={hasEarlier ? () => setAll((was) => !was) : null}
+          all={all}
+        />
+      ) : null}
     </>
   );
 }
 
-function RecentQuarters({ quarters }: { quarters: EarningsQuarter[] }) {
+function RecentQuarters({
+  quarters,
+  onToggle,
+  all,
+}: {
+  quarters: EarningsQuarter[];
+  /** Null where these are all there are. */
+  onToggle: (() => void) | null;
+  all: boolean;
+}) {
   const sources = [...new Set(quarters.map((q) => SOURCES[q.source] ?? q.source))];
   return (
     <>
@@ -119,7 +142,23 @@ function RecentQuarters({ quarters }: { quarters: EarningsQuarter[] }) {
         {quarters.map((q) => (
           <QuarterRow key={q.periodEnding} quarter={q} />
         ))}
-        <Text variant="muted" className="text-xs">{`Source: ${sources.join(', ')}`}</Text>
+        {onToggle ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={all ? 'Show recent quarters only' : 'Show earlier quarters'}
+            onPress={onToggle}
+            className="self-start py-1 active:opacity-70">
+            <Text variant="muted" className="font-semibold text-frosting-500">
+              {all ? 'Show recent quarters only' : 'Show earlier quarters'}
+            </Text>
+          </Pressable>
+        ) : null}
+        <Text variant="muted" className="text-xs">
+          {`Source: ${sources.join(', ')}`}
+          {quarters.length > EARNINGS_QUARTERS
+            ? '. As each source states them: an older figure may be from before a share split.'
+            : ''}
+        </Text>
       </Card>
     </>
   );
@@ -157,7 +196,7 @@ function DateCard({
               {earnings.upcoming ? 'Consensus EPS' : 'Was expected'}
               {earnings.estimates ? ` · ${earnings.estimates} analysts` : ''}
             </Text>
-            <Text variant="body">{earnings.consensus.toFixed(2)}</Text>
+            <Text variant="body">{formatPerShare(earnings.consensus, null)}</Text>
           </View>
         ) : null}
 
@@ -172,7 +211,7 @@ function DateCard({
             </Text>
             <Text variant="body">
               {last.surprisePct === null
-                ? `${Math.abs(last.actual - last.estimate).toFixed(2)}`
+                ? formatPerShare(Math.abs(last.actual - last.estimate), null)
                 : `${Math.abs(last.surprisePct).toFixed(1)}%`}
             </Text>
           </View>
@@ -181,7 +220,7 @@ function DateCard({
         {earnings.previous !== null ? (
           <View className="flex-row items-baseline justify-between">
             <Text variant="muted">Same quarter last year</Text>
-            <Text variant="muted">{earnings.previous.toFixed(2)}</Text>
+            <Text variant="muted">{formatPerShare(earnings.previous, null)}</Text>
           </View>
         ) : null}
       </Card>

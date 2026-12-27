@@ -85,6 +85,9 @@ check('a market-cap formatter would destroy a dividend', formatMoney(1.2087, 'US
 check('a per-share amount keeps its cents', formatPerShare(1.2087, 'USD') === '$1.21', formatPerShare(1.2087, 'USD'));
 // An issuer paying fractions of a cent must not render as "$0.00", which reads as no dividend.
 check('a sub-cent amount does not round to zero', formatPerShare(0.0031, 'USD') === '$0.0031', formatPerShare(0.0031, 'USD'));
+check('a hundredth of a cent still shows two figures', formatPerShare(0.000417, null) === '0.00042', formatPerShare(0.000417, null));
+check('and so does a loss of one', formatPerShare(-0.00004, 'USD') === '-$0.000040', formatPerShare(-0.00004, 'USD'));
+check('five cents are two decimals', formatPerShare(0.05, null) === '0.05', formatPerShare(0.05, null));
 check('a per-share amount carries a non-USD currency', nb(formatPerShare(2.5, 'DKK')).includes('2.50'), formatPerShare(2.5, 'DKK'));
 check('no currency means no symbol on a dividend', formatPerShare(1.21, null) === '1.21', formatPerShare(1.21, null));
 check('zero is still zero', formatPerShare(0, 'USD') === '$0.00', formatPerShare(0, 'USD'));
