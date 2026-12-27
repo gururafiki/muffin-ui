@@ -10,10 +10,9 @@
  * second copy of the `metric_source_field` catalogue living in the client, free to drift. The
  * server has resolved that once; this renders the result.
  *
- * MONEY CARRIES ITS CURRENCY. `formatMoney` asks CLDR rather than assuming dollars — Alibaba's CNY
+ * MONEY CARRIES ITS CURRENCY, said once in the table's first row as its ISO code: Alibaba's CNY
  * 1,023,670,000,000 once rendered as "$1.02T" against a true ~$141bn, and `$` is ambiguous even
- * when it is right (USD/CAD/AUD/HKD/SGD all print as `$`). With no currency the figure goes out
- * unlabelled, which is the honest answer.
+ * when it is right (USD/CAD/AUD/HKD/SGD all print as `$`). Where nobody knows it, the row says so.
  */
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -23,17 +22,13 @@ import { Badge, Card, Segmented, Text } from '@/components/ui';
 import { useStatementTable, type StatementCategory } from './api/use-statement-table';
 import type { PeriodType } from './api/use-security-metrics';
 import { formatStatementFigure } from './statement-figure';
+import { periodLabels } from './statement-lines';
 
 const TABS: { id: StatementCategory; label: string }[] = [
   { id: 'income_statement', label: 'Income' },
   { id: 'balance_sheet', label: 'Balance' },
   { id: 'cash_flow', label: 'Cash flow' },
 ];
-
-/** `2025-09-30` -> `2025`; the column header only needs the year to be legible on a phone. */
-function periodLabel(iso: string): string {
-  return iso.slice(0, 4);
-}
 
 export function StatementTables({ symbol }: { symbol: string | undefined }) {
   const [category, setCategory] = useState<StatementCategory>('income_statement');
@@ -93,9 +88,9 @@ export function StatementTables({ symbol }: { symbol: string | undefined }) {
               <Text variant="muted" className="flex-1 pr-2">
                 {currency ? `Figures in ${currency}` : 'Figures unlabelled — currency unknown'}
               </Text>
-              {periods.map((p) => (
-                <Text key={p} variant="muted" className="w-16 text-right">
-                  {periodLabel(p)}
+              {periodLabels(periods, period).map((label, i) => (
+                <Text key={periods[i]} variant="muted" className="w-[58px] text-right text-[12px]">
+                  {label}
                 </Text>
               ))}
             </View>
@@ -105,10 +100,11 @@ export function StatementTables({ symbol }: { symbol: string | undefined }) {
                   {line.name}
                 </Text>
                 {line.values.map((v, i) => (
-                  <Text key={periods[i] ?? i} variant="body" className="w-16 text-right">
+                  <Text key={periods[i] ?? i} variant="body" className="w-[58px] pl-1 text-right text-[13px] tabular-nums">
                     {/* An absent figure is a DASH, never a zero: "0" is a number this company
-                        reported and this is the absence of one. */}
-                    {v === null ? '—' : formatStatementFigure(line, v, currency)}
+                        reported and this is the absence of one. The currency is said once, above:
+                        on a phone "$115.84B" wrapped, and its neighbours ran into each other. */}
+                    {v === null ? '—' : formatStatementFigure(line, v, null)}
                   </Text>
                 ))}
               </View>
