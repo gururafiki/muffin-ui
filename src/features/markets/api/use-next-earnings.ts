@@ -66,8 +66,10 @@ export interface EarningsQuarter {
   source: string;
 }
 
-/** How many quarters the stock page shows: two years. */
+/** How many quarters the stock page shows at first: two years. */
 export const EARNINGS_QUARTERS = 8;
+/** And at most, once the reader asks for the rest: Yahoo's history reaches back to 1992. */
+const ALL_QUARTERS = 200;
 
 /**
  * The last quarters' reported EPS against the estimate that preceded them.
@@ -79,9 +81,9 @@ export const EARNINGS_QUARTERS = 8;
  * restates it for splits), which is why every provider shown is named in the footer. Global where
  * Yahoo covers the company.
  */
-export function useEarningsHistory(securityId: string | null | undefined) {
+export function useEarningsHistory(securityId: string | null | undefined, all = false) {
   const query = useQuery({
-    queryKey: ['market', 'earnings-history', securityId ?? null],
+    queryKey: ['market', 'earnings-history', securityId ?? null, all],
     queryFn: async () => {
       const supabase = getSupabase();
       if (!supabase) throw new MarketUnavailableError();
@@ -91,16 +93,21 @@ export function useEarningsHistory(securityId: string | null | undefined) {
         .select('period_ending,reported_date,actual,estimate,surprise_pct,beat,source_code')
         .eq('security_id', securityId as string)
         .order('period_ending', { ascending: false })
-        .limit(EARNINGS_QUARTERS);
+        // One more than is shown, which says whether there are earlier ones.
+        .limit(all ? ALL_QUARTERS : EARNINGS_QUARTERS + 1);
       if (error) throw new Error(`market.security_earnings_history read failed: ${error.message}`);
       return parseArray(zQuarter, data ?? [], 'security_earnings_history');
     },
     enabled: !!securityId,
     staleTime: 6 * 60 * 60_000,
     gcTime: 24 * 60 * 60_000,
+    // The first eight stay while the rest load. THIS company's only: another's would be shown under
+    // this one's name.
+    placeholderData: (rows, query) => (query?.queryKey[2] === securityId ? rows : undefined),
     retry: (count, error) => !(error instanceof MarketUnavailableError) && count < 1,
   });
-  const quarters: EarningsQuarter[] = (query.data ?? []).map((row) => ({
+  const rows = query.data ?? [];
+  const quarters: EarningsQuarter[] = rows.slice(0, all ? undefined : EARNINGS_QUARTERS).map((row) => ({
     periodEnding: row.period_ending,
     reportedDate: row.reported_date ?? null,
     actual: row.actual ?? null,
@@ -109,7 +116,12 @@ export function useEarningsHistory(securityId: string | null | undefined) {
     beat: row.beat ?? null,
     source: row.source_code,
   }));
-  return { quarters, loading: query.isPending && !!securityId };
+  return {
+    quarters,
+    /** Earlier quarters exist than the ones shown at first. */
+    hasEarlier: rows.length > EARNINGS_QUARTERS,
+    loading: query.isPending && !!securityId,
+  };
 }
 
 export function useNextEarnings(securityId: string | null | undefined) {
