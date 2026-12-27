@@ -621,7 +621,10 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
         return r.respond({ status: 200, contentType: 'application/json',
           headers: { 'access-control-allow-origin': '*' }, body: '[]' });
       }
+      // Net income FIRST, as rows arrive in any order: the table must still begin with revenue.
       const rows = [
+        { metric_code: 'net_income', metric_name: 'Net income', unit: 'currency', as_of: '2025-12-31',
+          value: 34000000000000, currency_code: 'KRW', is_derived: false },
         { metric_code: 'revenue', metric_name: 'Revenue', unit: 'currency', as_of: '2025-12-31',
           value: 300860000000000, currency_code: 'KRW', is_derived: false },
         { metric_code: 'revenue', metric_name: 'Revenue', unit: 'currency', as_of: '2024-12-31',
@@ -1240,6 +1243,9 @@ try {
     check('a KRW figure is NOT rendered as dollars', !/\$30[0-9.]*T/.test(body));
     // An absent figure is a dash, never a zero: "0" is a number the company reported.
     check('a missing period renders as a dash', has(body, '—'));
+    const table = body.slice(body.search(/Financial statements/i));
+    check('the statement begins with revenue, whatever order its rows came in',
+      table.indexOf('Revenue') > 0 && table.indexOf('Revenue') < table.indexOf('Net income'));
 
     // --- filings ------------------------------------------------------------------
     check('the filings were read', seen.some((u) => u.includes('security_recent_filings')));

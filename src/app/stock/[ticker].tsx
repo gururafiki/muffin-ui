@@ -117,7 +117,7 @@ export default function StockScreen() {
         <Card className="mt-4 gap-3">
           <View className="flex-row items-center justify-between">
             <Text variant="heading">Fundamentals</Text>
-            <Freshness sample={false} asOf={fundamentals.asOf} source="yfinance" />
+            <Freshness sample={false} asOf={fundamentals.asOf} source="Yahoo Finance" />
           </View>
           <View className="flex-row flex-wrap">
             {fundamentals.metrics.map((m) => (

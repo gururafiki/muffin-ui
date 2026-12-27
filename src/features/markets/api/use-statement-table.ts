@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { parseArray } from '@/lib/agent/schemas';
 import { getSupabase } from '@/lib/auth/client';
 
+import { orderLines } from '../statement-lines';
 import { MarketUnavailableError } from './market-client';
 import type { PeriodType } from './use-security-metrics';
 
@@ -113,7 +114,7 @@ export function useStatementTable(
   // A LINE WITH NO FIGURE IN ANY SHOWN PERIOD IS DROPPED. The catalogue lists what the system can
   // hold, not what this filer reports — printing "Research and development" with four blanks under
   // it for a bank reads as a broken table rather than as a company without an R&D line.
-  const lines = [...byMetric.values()].filter((l) => l.values.some((v) => v !== null));
+  const lines = orderLines([...byMetric.values()].filter((l) => l.values.some((v) => v !== null)));
 
   return {
     periods,
