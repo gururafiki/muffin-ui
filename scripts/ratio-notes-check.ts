@@ -6,7 +6,7 @@
  * a London line in pence, which states a difference nothing has shown. Each reason is its own
  * fact, so each case below would read wrongly under either of the others' sentences.
  */
-import { basisNote, withheldNote } from '../src/features/markets/ratio-notes';
+import { basisNote, basisSince, withheldNote } from '../src/features/markets/ratio-notes';
 
 let failures = 0;
 const check = (ok: boolean, label: string, detail = '') => {
@@ -38,6 +38,24 @@ const check = (ok: boolean, label: string, detail = '') => {
 check(/trailing twelve/.test(basisNote('ttm') ?? ''), 'ttm reads as trailing twelve months', String(basisNote('ttm')));
 check(/fiscal year/.test(basisNote('annual') ?? ''), 'annual reads as the fiscal year', String(basisNote('annual')));
 check(basisNote(null) === null && basisNote('quarter') === null, 'an unknown basis gets no caption');
+
+// A CHART THAT BEGINS ON FISCAL YEARS AND ENDS ON TRAILING ONES (muffin-deployment#663): it says where.
+{
+  // Newest first, as the hook reads them, with a bar from before the first report.
+  const bars = [
+    { date: '2026-10-02', eps_basis: 'ttm' }, { date: '2026-05-01', eps_basis: 'ttm' },
+    { date: '2026-01-09', eps_basis: 'annual' }, { date: '2024-01-05', eps_basis: 'annual' },
+    { date: '2023-01-06', eps_basis: null },
+  ];
+  check(basisSince(bars) === '2026-05-01', 'the change is the first bar on the newest basis', String(basisSince(bars)));
+  check(basisSince([...bars].reverse()) === '2026-05-01', 'whichever way the bars are ordered');
+  check(basisSince(bars.slice(0, 2)) === null && basisSince(bars.slice(2)) === null,
+    'one basis throughout has no change to name, and an unlabelled bar is not one');
+  check(basisSince([]) === null, 'nor has an empty chart');
+  const n = basisNote('ttm', '2026-05-01') ?? '';
+  check(/from May 2026/.test(n) && /fiscal year/.test(n), 'the caption names both and the month', n);
+  check(!/no trailing/.test(n), 'and does not say there is no trailing figure');
+}
 
 if (failures) {
   console.log(`\n${failures} failure(s)`);

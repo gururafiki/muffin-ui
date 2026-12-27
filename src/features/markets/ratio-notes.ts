@@ -31,16 +31,40 @@ export function withheldNote(
 }
 
 /**
- * Which earnings a P/E divides by. The view takes a trailing twelve months where the company has
- * one and its latest fiscal year where it has none; semi-annual reporters never have one, because
- * Yahoo states no interim earnings for them. Null for a basis this does not know, rather than
- * guessing a label.
+ * Which earnings a P/E divides by. The view takes the fiscal year until a company's first trailing
+ * twelve months, and only the fiscal year for one that never has any (semi-annual reporters: Yahoo
+ * states no interim earnings for them). `since` is the first bar on the newest basis, where the chart
+ * begins on another one. Null for a basis this does not know, rather than guessing a label.
  */
 const BASIS: Record<string, string> = {
   ttm: 'On trailing twelve-month earnings.',
   annual: 'On the latest fiscal year’s earnings: this company has no trailing twelve months.',
 };
 
-export function basisNote(epsBasis: string | null): string | null {
-  return epsBasis ? (BASIS[epsBasis] ?? null) : null;
+export function basisNote(epsBasis: string | null, since: string | null = null): string | null {
+  if (!epsBasis) return null;
+  if (epsBasis === 'ttm' && since) {
+    // The month is enough: the day is only that of the first bar after the report's period.
+    const month = new Date(`${since}T00:00:00Z`).toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    return `On trailing twelve-month earnings from ${month}, and on each fiscal year’s before that.`;
+  }
+  return BASIS[epsBasis] ?? null;
+}
+
+/**
+ * The first date on the newest bar's basis, or null when every bar is on it. Bars without a basis are
+ * the ones before the first report, which have no P/E to label.
+ */
+export function basisSince(bars: { date: string; eps_basis?: string | null }[]): string | null {
+  const labelled = bars
+    .filter((b) => b.eps_basis)
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+  const newest = labelled[labelled.length - 1]?.eps_basis;
+  let at = labelled.length - 1;
+  while (at > 0 && labelled[at - 1].eps_basis === newest) at -= 1;
+  return at > 0 ? labelled[at].date : null;
 }

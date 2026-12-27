@@ -30,6 +30,7 @@ import { z } from 'zod';
 import { parseArray } from '@/lib/agent/schemas';
 import { getSupabase } from '@/lib/auth/client';
 
+import { basisSince } from '../ratio-notes';
 import { MarketUnavailableError } from './market-client';
 
 /** How a ratio reads, which decides its axis label — not a cosmetic choice. */
@@ -107,6 +108,8 @@ export interface RatioSeries {
   quoteCurrency: string | null;
   /** The earnings behind the P/E on the newest bar: 'ttm' or 'annual'. */
   epsBasis: string | null;
+  /** The first bar on that basis, where older ones are on another. */
+  epsBasisSince: string | null;
   /** True once loaded and genuinely empty — the security has no bars or no metrics at all. */
   empty: boolean;
 }
@@ -158,6 +161,7 @@ export function useRatioSeries(
     reportCurrency: head?.report_currency ?? null,
     quoteCurrency: head?.quote_currency ?? null,
     epsBasis: head?.eps_basis ?? null,
+    epsBasisSince: basisSince(rows),
     // PENDING IS NOT MISSING — reporting empty mid-flight flashes "no data" on every stock page.
     // A DISABLED QUERY IS NOT A PENDING ONE. React Query reports `isPending` for a query that is
     // switched off, so `!isPending && <empty>` is FALSE while the id is null — and the section then

@@ -1,7 +1,9 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
 # dependencies
-node_modules/
+# Without the slash: a link of that name is ignored too. One was committed on 2026-12-27, and checking it
+# out replaced the installed packages.
+node_modules
 
 # Expo
 .expo/
