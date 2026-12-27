@@ -44,8 +44,16 @@ export function ValuationHistory({ symbol }: { symbol: string | undefined }) {
   const [range, setRange] = useState<RatioRange>('5Y');
 
   const option = RATIO_OPTIONS.find((o) => o.code === ratio) ?? RATIO_OPTIONS[0];
-  const { points, loading, currencyComparable, reportCurrency, quoteCurrency, epsBasis, empty } =
-    useRatioSeries(symbol, ratio, range);
+  const {
+    points,
+    loading,
+    currencyComparable,
+    reportCurrency,
+    quoteCurrency,
+    epsBasis,
+    epsBasisSince,
+    empty,
+  } = useRatioSeries(symbol, ratio, range);
 
   // A bar with no value is a bar the ratio is withheld for — a loss-making quarter, or a period
   // before the first filing. It must not be charted as a gap of zero.
@@ -128,9 +136,9 @@ export function ValuationHistory({ symbol }: { symbol: string | undefined }) {
               </View>
             ) : null}
             <TimeSeriesChart data={series} />
-            {option.usesEps && basisNote(epsBasis) ? (
+            {option.usesEps && basisNote(epsBasis, epsBasisSince) ? (
               <Text variant="muted" className="text-xs">
-                {basisNote(epsBasis)}
+                {basisNote(epsBasis, epsBasisSince)}
               </Text>
             ) : null}
           </>

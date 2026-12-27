@@ -818,15 +818,17 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
       const rows = !mockRows
         ? []
         : Array.from({ length: 24 }, (_, i) => ({
-            date: `2025-${String((i % 12) + 1).padStart(2, '0')}-01`,
+            date: `${i < 12 ? 2024 : 2025}-${String((i % 12) + 1).padStart(2, '0')}-01`,
             close: 300 + i,
             value: withheld && priceBased ? null : 30 + i * 0.5,
             currency_comparable: !withheld,
             report_currency: withheld ? 'DKK' : 'USD',
             quote_currency: 'USD',
-            // Which earnings the P/E divides by (muffin-deployment#428); the chart says so.
-            eps_basis: 'ttm',
-          }));
+            // Which earnings the P/E divides by (muffin-deployment#428): the fiscal year until the
+            // first trailing twelve months (#663). The chart says both, and where it changes.
+            eps_basis: i < 12 ? 'annual' : 'ttm',
+            // NEWEST FIRST, as PostgREST answers this read.
+          })).reverse();
       return r.respond({
         status: 200,
         contentType: 'application/json',
@@ -1313,7 +1315,8 @@ try {
     check('current is compared to the average', /avg\s+\d+\.\d+x/i.test(body));
     // The P/E says which earnings it divides by: a trailing twelve months, or the fiscal year for a
     // company that has none (semi-annual reporters).
-    check('the P/E says which earnings it uses', has(body, 'trailing twelve-month earnings'));
+    check('the P/E says which earnings it uses, and from when',
+      has(body, 'trailing twelve-month earnings from January 2025') && has(body, 'fiscal year'));
 
     // --- dividends, splits and news -------------------------------------------
     check('corporate actions were read', seen.some((u) => u.includes('security_corporate_action')));
