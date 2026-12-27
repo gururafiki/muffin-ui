@@ -7,10 +7,8 @@
  * same supabase-js call the app already makes for `user_backups`. Rows are
  * anon-readable on purpose — the globe has to render before sign-in.
  *
- * Writes are NEVER done from here. When a row is stale the client asks the
- * `market-refresh` edge function to do it (see `triggerRefresh`); the function holds
- * the service-role key and an atomic claim so concurrent triggers collapse into one
- * upstream fetch.
+ * Writes are NEVER done from here, and nothing here asks for one. The Dagster lanes in
+ * muffin-ingest keep the rows fresh on their own schedules.
  */
 import { z } from 'zod';
 
@@ -112,31 +110,6 @@ export async function fetchPerformance(
   for (let i = 0; i < scopeIds.length; i += CHUNK) chunks.push([...scopeIds.slice(i, i + CHUNK)]);
   const results = await Promise.all(chunks.map((c) => query(c)));
   return results.flat();
-}
-
-/**
- * Ask the edge function to refresh a resource. Fire-and-forget by design: the read
- * path must never block on OpenBB, so callers refetch on success and simply keep
- * showing the stale rows if it fails.
- *
- * Returns the response BODY, because a 200 from this function does not mean the work happened.
- * `begin_refresh` answers `{ skipped: true, reason: 'fresh or in flight' }` when the TTL has not
- * elapsed or another invocation holds the lock — a perfectly correct 200 that did nothing. A caller
- * that only checks for `error` reports success for it. That is fine for a background warm-up and
- * WRONG for an action a person took and is waiting on.
- */
-export async function triggerRefresh(
-  resource: string,
-  /** Extra scope the resource understands — `{ symbol }` for one security, `{ fund }` for one ETF. */
-  scope?: Record<string, string | number>,
-): Promise<Record<string, unknown> | null> {
-  const supabase = getSupabase();
-  if (!supabase) return null;
-  const { data, error } = await supabase.functions.invoke('market-refresh', {
-    body: { resource, ...(scope ?? {}) },
-  });
-  if (error) throw new Error(`market-refresh(${resource}) failed: ${error.message}`);
-  return (data ?? null) as Record<string, unknown> | null;
 }
 
 /** The freshest `as_of` in a set of rows — what the UI shows as the data's age. */

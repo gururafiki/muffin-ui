@@ -22,7 +22,6 @@ import { PerformanceStrip } from '@/features/markets/performance-strip';
 import { StockSkeleton } from '@/features/markets/stock-skeleton';
 import { useFundamentals } from '@/features/markets/api/use-fundamentals';
 import { useStatements } from '@/features/markets/api/use-statements';
-import { SecurityRefreshButton } from '@/features/markets/security-refresh-button';
 import { MarketStats } from '@/features/markets/market-stats';
 import { MetricHistory } from '@/features/markets/metric-history';
 import { BusinessLines } from '@/features/markets/business-lines';
@@ -112,12 +111,7 @@ export default function StockScreen() {
       <Text variant="display" className="pt-4">
         {symbol}
       </Text>
-      <View className="flex-row items-center justify-between">
-        {inst?.name ? <Text variant="muted" className="flex-1">{inst.name}</Text> : <View className="flex-1" />}
-        {/* Per-SYMBOL, not the whole universe: the bulk resources are budgeted for backlogs and
-            would refuse on their TTL, and this is the page where a stale number is noticed. */}
-        <SecurityRefreshButton symbol={symbol} />
-      </View>
+      {inst?.name ? <Text variant="muted">{inst.name}</Text> : null}
 
       {fundamentals.metrics.length > 0 ? (
         <Card className="mt-4 gap-3">
