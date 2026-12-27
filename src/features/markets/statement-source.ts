@@ -7,7 +7,7 @@
 const SOURCES: Record<string, string> = {
   'sec-xbrl': 'SEC filings',
   sec: 'SEC filings',
-  yfinance: 'yfinance',
+  yfinance: 'Yahoo Finance',
 };
 
 /** The sources of the rows shown, each once and newest row's first. An unknown code is shown as it
