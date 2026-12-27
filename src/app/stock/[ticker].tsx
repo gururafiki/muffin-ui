@@ -133,11 +133,11 @@ export default function StockScreen() {
       {statements.periods.length > 0 ? (
         <Card className="mt-4 gap-3">
           <View className="flex-row items-center justify-between">
-            <Text variant="heading">Income statement</Text>
+            <Text variant="heading">Income statement by year</Text>
             {/* The ISO CODE, even though every figure below already carries a symbol: a symbol
                 cannot disambiguate the seven currencies in this universe that print as "$". */}
             <Text variant="muted" className="text-xs">
-              {statements.periods[0].currency ? `${statements.periods[0].currency} · ` : ''}yfinance
+              {[statements.periods[0].currency, statements.source].filter(Boolean).join(' · ')}
             </Text>
           </View>
           {statements.periods.map((p) => (

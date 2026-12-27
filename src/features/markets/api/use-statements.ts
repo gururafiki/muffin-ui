@@ -1,5 +1,5 @@
 /**
- * A security's income statement, by period.
+ * A security's income statement, by fiscal year.
  *
  * Stored as one jsonb per period (see migration 29), because AAPL and Samsung differ by 19 income
  * line items — a column per item would be the union of everything any filer reports. The cost of
@@ -12,12 +12,14 @@ import { z } from 'zod';
 import { parseArray } from '@/lib/agent/schemas';
 import { getSupabase } from '@/lib/auth/client';
 
+import { statementSource } from '../statement-source';
 import { MarketUnavailableError } from './market-client';
 
 const zRow = z.looseObject({
   period_ending: z.string(),
   // THE VIEW RESOLVES THIS, and this file no longer decides it. See the note at the mapping below.
   reporting_currency: z.string().nullish(),
+  source_code: z.string().nullish(),
   data: z.record(z.string(), z.unknown()),
 });
 
@@ -52,8 +54,12 @@ export function useStatements(symbol: string | undefined) {
       const { data, error } = await supabase
         .schema('market')
         .from('security_statement_current')
-        .select('period_ending,reporting_currency,data')
+        .select('period_ending,reporting_currency,source_code,data')
         .eq('statement', 'income')
+        // YEARS ONLY. The view holds quarters too, and the newest four rows of both were three
+        // quarters under a year with nothing to tell them apart: Apple's 479bn above 109bn. The
+        // quarters have their own tab in the statement tables further down.
+        .eq('period_type', 'annual')
         .eq('symbol', symbol as string)
         .order('period_ending', { ascending: false })
         .limit(4);
@@ -96,5 +102,7 @@ export function useStatements(symbol: string | undefined) {
     operatingIncome: pick(r.data, 'operating_income', 'ebit'),
   }));
 
-  return { periods, pending: query.isPending };
+  const source = statementSource((query.data ?? []).map((r) => r.source_code));
+
+  return { periods, source, pending: query.isPending };
 }
