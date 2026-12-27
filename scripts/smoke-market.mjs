@@ -588,6 +588,19 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
         body: JSON.stringify(rows),
       });
     }
+    // The income statement by year. Asked without a period type, the view answers with quarters among
+    // the years, so the fixture does too: 109.42bn is a quarter, and must not appear.
+    if (u.includes('/supabase/rest/v1/security_statement_current')) {
+      seen.push(u);
+      const row = (period_ending, period_type, revenue) => ({ period_ending, period_type,
+        reporting_currency: 'USD', source_code: 'sec-xbrl', data: { revenue, net_income: revenue / 4 } });
+      const years = [row('2026-09-26', 'annual', 478834000000), row('2025-09-27', 'annual', 416161000000)];
+      const rows = !mockRows ? [] : u.includes('period_type=eq.annual')
+        ? years
+        : [years[0], row('2026-06-27', 'quarter', 109417000000), years[1]];
+      return r.respond({ status: 200, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rows) });
+    }
     // The statement tables, read from the METRIC layer rather than statement jsonb.
     //
     // The fixture gives one line a GAP — `research_and_development` reports in 2025 and not 2024 —
@@ -1200,6 +1213,10 @@ try {
     // --- the statement tables ------------------------------------------------------
     check('the metric series was read', seen.some((u) => u.includes('security_metric_series')));
     check('the statements section renders', has(body, 'Financial statements'));
+    check('the income statement by year shows two years', has(body, 'Income statement by year')
+      && has(body, '$478.83B') && has(body, '$416.16B'));
+    check('and no quarter among them', !has(body, '$109.42B'));
+    check('and names who filed it', has(body, 'USD · SEC filings'));
     check('all three statements are offered',
       has(body, 'Income') && has(body, 'Balance') && has(body, 'Cash flow'));
     // MONEY CARRIES ITS CURRENCY. A KRW figure rendered with `$` is the Alibaba bug — 1.02 trillion
