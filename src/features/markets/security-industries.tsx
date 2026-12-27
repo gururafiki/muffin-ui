@@ -27,7 +27,7 @@ const SOURCE_LABEL: Record<string, string> = {
   'sec-segments': 'Segment disclosure',
   'segment-revenue': 'Its own revenue',
   'segment-profit': 'Its own profit',
-  yfinance: 'yfinance',
+  yfinance: 'Yahoo Finance',
   wikidata: 'Wikidata',
   sic: 'SEC SIC code',
   authored: 'Curated',

@@ -25,7 +25,7 @@ check('no rows, no line', segmentSource([null, undefined]) === null && segmentSo
 
 // The income statement: SEC's two codes are one source, and Yahoo is named only where a row is its.
 check('filed figures are the SEC\'s', statementSource(['sec-xbrl', 'sec', null]) === 'SEC filings');
-check('two sources are both named, the newest first', statementSource(['yfinance', 'sec-xbrl']) === 'yfinance, SEC filings');
+check('two sources are both named, the newest first', statementSource(['yfinance', 'sec-xbrl']) === 'Yahoo Finance, SEC filings');
 check('an unknown statement source is shown as it is', statementSource(['new-one']) === 'new-one');
 check('no statement rows, no source', statementSource([null, undefined]) === null);
 

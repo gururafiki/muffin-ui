@@ -22,7 +22,7 @@ import { Badge, Card, Segmented, Text } from '@/components/ui';
 
 import { useStatementTable, type StatementCategory } from './api/use-statement-table';
 import type { PeriodType } from './api/use-security-metrics';
-import { formatMoney } from './money';
+import { formatStatementFigure } from './statement-figure';
 
 const TABS: { id: StatementCategory; label: string }[] = [
   { id: 'income_statement', label: 'Income' },
@@ -108,11 +108,7 @@ export function StatementTables({ symbol }: { symbol: string | undefined }) {
                   <Text key={periods[i] ?? i} variant="body" className="w-16 text-right">
                     {/* An absent figure is a DASH, never a zero: "0" is a number this company
                         reported and this is the absence of one. */}
-                    {v === null
-                      ? '—'
-                      : line.unit === 'currency'
-                        ? formatMoney(v, currency)
-                        : v.toLocaleString('en-US')}
+                    {v === null ? '—' : formatStatementFigure(line, v, currency)}
                   </Text>
                 ))}
               </View>

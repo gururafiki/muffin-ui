@@ -15,6 +15,7 @@
 //   * NO CURRENCY MUST NOT MEAN DOLLARS. ~a quarter of securities carry a currency, so the
 //     unlabelled path is common; defaulting it to `$` is how this started.
 import { formatMoney, formatPerShare } from '../src/features/markets/money';
+import { formatStatementFigure } from '../src/features/markets/statement-figure';
 
 let failures = 0;
 function check(label: string, ok: boolean, detail = ''): void {
@@ -87,6 +88,15 @@ check('a sub-cent amount does not round to zero', formatPerShare(0.0031, 'USD') 
 check('a per-share amount carries a non-USD currency', nb(formatPerShare(2.5, 'DKK')).includes('2.50'), formatPerShare(2.5, 'DKK'));
 check('no currency means no symbol on a dividend', formatPerShare(1.21, null) === '1.21', formatPerShare(1.21, null));
 check('zero is still zero', formatPerShare(0, 'USD') === '$0.00', formatPerShare(0, 'USD'));
+
+console.log('\n## a cell of the financial statements');
+{
+  const cell = (code: string, unit: string, v: number) => nb(formatStatementFigure({ code, unit }, v, 'USD'));
+  check('earnings per share keep their cents', cell('eps_diluted', 'currency', 13.23) === '$13.23', cell('eps_diluted', 'currency', 13.23));
+  check('a loss per share too', cell('eps_basic', 'currency', -0.27) === '-$0.27', cell('eps_basic', 'currency', -0.27));
+  check('a figure of the whole company is scaled', cell('cost_of_revenue', 'currency', 364_650_000_000) === '$364.65B', cell('cost_of_revenue', 'currency', 364_650_000_000));
+  check('a share count is no money', cell('shares_diluted', 'shares', 716_400_000) === '716,400,000', cell('shares_diluted', 'shares', 716_400_000));
+}
 
 console.log(failures === 0 ? '\nALL MONEY CHECKS PASSED' : `\n${failures} MONEY CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);
