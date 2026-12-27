@@ -4,13 +4,12 @@
  * WHY THIS EXISTS. The OpenFIGI sweep has catalogued 99,811 listings across 59 venues, and search
  * reaches all of them — but a reader who finds one could do nothing with it. `promote-listing` has
  * existed and worked since the directory was built (verified end to end: BABA returns
- * `promoted: true`, and `security-refresh` then gives it a market cap, seven return periods,
- * fundamentals and twelve statement rows). Nothing called it. This is the button.
+ * `promoted: true`). Nothing called it. This is the button.
  *
- * ADMIN ONLY, and shown only to admins — the same rule and the same reason as
- * `SecurityRefreshButton`: the `promote_listing` RPC checks the JWT's `app_metadata.role`, so a
- * button everyone can see is a button that fails for almost everyone. The client boolean decides
- * what the UI OFFERS; the RPC checks the claim on the verified token and is the actual permission.
+ * ADMIN ONLY, and shown only to admins: the `promote_listing` RPC checks the JWT's
+ * `app_metadata.role`, so a button everyone can see is a button that fails for almost everyone. The
+ * client boolean decides what the UI OFFERS; the RPC checks the claim on the verified token and is
+ * the actual permission.
  *
  * THE RPC, NOT THE EDGE FUNCTION. Promotion was `market-refresh/promote-listing` until the serving
  * cutover moved it into the database, and it was invoked with `{ resource: 'promote-listing',

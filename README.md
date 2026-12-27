@@ -260,10 +260,10 @@ and generic **markdown / JSON / step-timeline / to-do** renderers.
 
 ## Real vs. sample data
 
-The agent surfaces are real. **Classifications, country growth and sector performance are now
-real too** — served from the `market` schema in Supabase, refreshed from OpenBB by the
-`market-refresh` edge function (muffin-deployment). Sector constituents, the asset universe and
-all of wealth still run on authored constants and an on-device store (ROADMAP M5/M6).
+The agent surfaces are real. **So are the Markets screens and the stock pages** — served from the
+`market` schema in Supabase, which the Dagster lanes in muffin-ingest keep fresh, apart from the
+panels the table marks Sample. All of wealth
+still runs on authored constants and an on-device store (ROADMAP M5/M6).
 
 Anything not yet live is **badged SAMPLE in-app**; anything live shows its **age and source**
 instead. That distinction is enforced by `npm run verify:market`.

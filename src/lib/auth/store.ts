@@ -16,8 +16,8 @@ export interface AuthSession {
    * through the normal auth API, so a role kept there is self-assignable and worth nothing.
    * `app_metadata` is writable only with the service key.
    *
-   * This flag decides what the UI OFFERS, never what it is allowed to do — `market-refresh`
-   * checks the same claim server-side on the verified token. A client-side boolean is a
+   * This flag decides what the UI OFFERS, never what it is allowed to do — the
+   * `promote_listing` RPC checks the same claim on the verified token. A client-side boolean is a
    * convenience, not a permission.
    */
   isAdmin: boolean;

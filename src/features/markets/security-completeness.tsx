@@ -1,7 +1,7 @@
 /**
  * What this security is missing — admin only.
  *
- * Gated exactly as `security-refresh-button.tsx` gates: `useAuth((s) => s.session?.isAdmin ?? false)`
+ * Gated as every admin control here is: `useAuth((s) => s.session?.isAdmin ?? false)`
  * then an early return. The query is `enabled` on the same flag, so a reader who will never see
  * this never fetches it either.
  *
