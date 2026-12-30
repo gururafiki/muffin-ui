@@ -20,6 +20,7 @@
 import { useState } from 'react';
 import { holdingParts } from './segment-holdings';
 import { shareBasis } from './share-basis';
+import { periodLabel } from './segment-period';
 import { companyFigure, figureOf, MEASURE_LABEL, segmentMeasure } from './segment-measure';
 import { Pressable, View } from 'react-native';
 
@@ -47,6 +48,7 @@ export function SegmentBreakdown({
   periodEnding,
   revenue,
   title = 'Business lines',
+  quarter = false,
 }: {
   kinds: SegmentKind[];
   kind: SegmentKind;
@@ -58,6 +60,8 @@ export function SegmentBreakdown({
   revenue: number | null;
   /** The section's heading: an insurer's premiums are drawn by this component under their own. */
   title?: string;
+  /** One quarter's figures, for a company with no full year of them (`segment-period.ts`). */
+  quarter?: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -128,7 +132,7 @@ export function SegmentBreakdown({
     <>
       <View className="mt-5 flex-row items-baseline justify-between">
         <Text variant="label">{title}</Text>
-        {periodEnding ? <Text variant="muted">FY {periodEnding.slice(0, 4)}</Text> : null}
+        {periodEnding ? <Text variant="muted">{periodLabel(periodEnding, quarter)}</Text> : null}
       </View>
 
       <Card tone="muted" className="mt-2 gap-3">
@@ -218,6 +222,12 @@ export function SegmentBreakdown({
                 .join('  ·  ')}
             </Text>
           </View>
+        ) : null}
+
+        {quarter ? (
+          <Text variant="muted" className="text-[11px]">
+            One quarter&rsquo;s figures: we hold no full year of business lines for this company yet.
+          </Text>
         ) : null}
 
         {overCovered ? (

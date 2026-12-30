@@ -436,6 +436,22 @@ async function openPage(browser, port, path, { mockRows, uncoveredWeights = fals
         ] : []),
       });
     }
+    if (u.includes('/supabase/rest/v1/security_segment_quarter')) {
+      seen.push(u);
+      const line = (member_code, revenue) => ({
+        axis: 'us-gaap:StatementBusinessSegmentsAxis', kind: 'business', member_code, revenue,
+        reconciled_to: 100_000_000_000, currency_code: 'USD', period_ending: '2026-09-30',
+      });
+      return r.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify(mockRows ? [
+          line('x:RocketryMember', 62_500_000_000),
+          line('x:BroadbandMember', 37_500_000_000),
+        ] : []),
+      });
+    }
     if (u.includes('/supabase/rest/v1/symbol_alias')) {
       seen.push(u);
       const old = /symbol=eq\.OLDAPL\b/.test(decodeURIComponent(u));
@@ -1169,6 +1185,14 @@ try {
     check('a premium line renders with its share of the premiums', /\$8\.12B · 47\.6%/.test(body),
       (body.match(/Reinsurance.{0,30}/) || [])[0] ?? 'no Reinsurance line');
     check('and the page says they are not revenue', has(body, 'This is not its revenue'));
+
+    // --- a company with no full year of business lines: its newest quarter ------
+    check('the quarter was read once the year came back empty',
+      seen.some((u) => u.includes('/security_segment_quarter')));
+    check('a quarter\'s line renders with its share', /\$62\.50B · 62\.5%/.test(body),
+      (body.match(/Rocketry.{0,30}/) || [])[0] ?? 'no Rocketry line');
+    check('and is dated as a quarter, never a year', /Quarter to 30 Sept? 2026/i.test(body),
+      (body.match(/Quarter to.{0,20}/i) || [])[0] ?? 'no quarter label');
 
     // --- past runs for this ticker --------------------------------------------
     check('threads were searched', seen.some((u) => u.includes('/threads/search')));
