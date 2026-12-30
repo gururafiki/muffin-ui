@@ -9,6 +9,7 @@
  * year, and the widest gap is 14 years — a 2011 breakdown captioned FY2025.
  */
 import { groupByDimension } from '../src/features/markets/segment-dimensions';
+import { periodLabel } from '../src/features/markets/segment-period';
 
 let failures = 0;
 const check = (ok: boolean, label: string, detail = '') => {
@@ -67,6 +68,16 @@ const gev = [
   check(periodByKind.get('business') === null,
     'a dimension with no period reports null, never a neighbour\'s year',
     `got ${periodByKind.get('business')}`);
+}
+
+// A QUARTER NEVER READS AS A YEAR: SpaceX's newest quarter is shown until its first annual report.
+{
+  check(periodLabel('2026-09-30', true) === 'Quarter to 30 Sept 2026'
+    || periodLabel('2026-09-30', true) === 'Quarter to 30 Sep 2026',
+    'a quarter is named by its last day', `got ${periodLabel('2026-09-30', true)}`);
+  check(periodLabel('2026-09-30', false) === 'FY 2026', 'a year is named by its year',
+    `got ${periodLabel('2026-09-30', false)}`);
+  check(periodLabel(null, true) === null, 'no date, no label');
 }
 
 console.log(failures === 0 ? '\nSEGMENT DIMENSION CHECK PASSED' : `\n${failures} CHECK(S) FAILED`);

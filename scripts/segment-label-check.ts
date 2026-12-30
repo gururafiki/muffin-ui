@@ -53,6 +53,14 @@ check('a standard member does too', memberLabel('us-gaap:ProductMember') === 'Pr
 check('a non-segment member keeps its Segment',
   memberLabel('us-gaap:CorporateNonSegmentMember') === 'Corporate Non Segment', memberLabel('us-gaap:CorporateNonSegmentMember'));
 check('a country member is left alone', memberLabel('dart:USMember') === 'US');
+check('an abbreviation is parted from the next word',
+  memberLabel('spcx:SISolutionsAndInfrastructureMember') === 'SI Solutions And Infrastructure'
+    && memberLabel('x:NonUSAndNonUKMember') === 'Non US And Non UK',
+  memberLabel('spcx:SISolutionsAndInfrastructureMember'));
+check('and is left whole at the end, in a plural, and before a glued "and"',
+  memberLabel('spcx:SIMember') === 'SI' && memberLabel('x:ATVsMember') === 'ATVs'
+    && memberLabel('x:AutoCADandFamilyMember') === 'Auto CADand Family',
+  memberLabel('x:AutoCADandFamilyMember'));
 check('a namespace is never part of the label', !memberLabel('amzn:AmazonWebServicesSegmentMember').includes(':'));
 
 console.log('\nCNINFO, EDINET, ESEF and MOPS — a printed name passes through whole');

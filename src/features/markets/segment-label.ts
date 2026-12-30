@@ -33,6 +33,10 @@ export function memberLabel(code: string): string {
     // its `Segment` rendered it "Corporate Non" (seen on Apple's page, 2026-12-07).
     .replace(/(?<!Non)Segment$/, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    // AN ABBREVIATION ENDS WHERE THE NEXT WORD BEGINS: `USGovernment` is "US Government". 321 of the
+    // 17,418 XBRL names served on 2026-12-30 ran the two together. A filer's own glued "and"
+    // (`AutoCADand…`) is left as it is: cutting before its last capital would make it "CA Dand".
+    .replace(/([A-Z]{2,})(?![A-Z]and )([A-Z][a-z]{2,})/g, '$1 $2')
     .replace(/\s+/g, ' ')
     .trim() || code;
 }

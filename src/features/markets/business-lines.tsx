@@ -17,9 +17,11 @@ import { Text } from '@/components/ui';
 import { useIncomeFlow } from './api/use-income-flow';
 import { useSegmentNoteTables } from './api/use-segment-note-tables';
 import { useSegmentOther } from './api/use-segment-other';
+import { useSegmentQuarter } from './api/use-segment-quarter';
 import { useSegments, type SegmentKind } from './api/use-segments';
 import { IncomeFlowSection } from './income-flow-section';
 import { PremiumsSection } from './premiums-section';
+import { QuarterSection } from './quarter-section';
 import { SegmentBreakdown } from './segment-breakdown';
 import { SegmentNoteTablesSection } from './segment-note-tables-section';
 import { SegmentOtherSection } from './segment-other-section';
@@ -31,8 +33,11 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
   // shows its filing's other figures, and those need their source named too.
   const other = useSegmentOther(securityId);
   const tables = useSegmentNoteTables(securityId);
+  // A NEW COMPANY HAS NO FULL YEAR YET, so its newest quarter stands in, apart from the chart above.
+  const quarter = useSegmentQuarter(!loading && empty ? securityId : null);
   const source = segmentSource([
     ...sources,
+    ...quarter.sources,
     ...(other.count > 0 ? other.sources : []),
     ...(tables.tables.length > 0 ? tables.sources : []),
   ]);
@@ -72,6 +77,7 @@ export function BusinessLines({ securityId }: { securityId: string | null | unde
           revenue={revenue}
         />
       ) : null}
+      <QuarterSection quarter={quarter} />
       <PremiumsSection securityId={securityId} />
       {/* EVERY FIGURE IS SHOWN (the user's rule, 2026-12-06), including for a filer with no split. */}
       <SegmentOtherSection securityId={securityId} />
