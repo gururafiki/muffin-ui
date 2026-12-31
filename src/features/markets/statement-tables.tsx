@@ -84,31 +84,59 @@ export function StatementTables({ symbol }: { symbol: string | undefined }) {
           </Text>
         ) : (
           <>
-            <View className="flex-row items-baseline">
-              <Text variant="muted" className="flex-1 pr-2">
-                {currency ? `Figures in ${currency}` : 'Figures unlabelled — currency unknown'}
-              </Text>
-              {periodLabels(periods, period).map((label, i) => (
-                <Text key={periods[i]} variant="muted" className="w-[58px] text-right text-[12px]">
-                  {label}
-                </Text>
-              ))}
-            </View>
-            {lines.map((line) => (
-              <View key={line.code} className="flex-row items-baseline">
-                <Text variant="muted" className="flex-1 pr-2">
-                  {line.name}
-                </Text>
-                {line.values.map((v, i) => (
-                  <Text key={periods[i] ?? i} variant="body" className="w-[58px] pl-1 text-right text-[13px] tabular-nums">
-                    {/* An absent figure is a DASH, never a zero: "0" is a number this company
-                        reported and this is the absence of one. The currency is said once, above:
-                        on a phone "$115.84B" wrapped, and its neighbours ran into each other. */}
-                    {v === null ? '—' : formatStatementFigure(line, v, null)}
-                  </Text>
+            <Text variant="muted">
+              {currency ? `Figures in ${currency}` : 'Figures unlabelled — currency unknown'}
+              {periods.length > 4 ? ` · ${periods.length} periods, scroll for older ones` : ''}
+            </Text>
+            {/* THE NAMES STAY AND THE PERIODS SCROLL, newest first, so the first view is what a
+                reader wants most. The two halves are separate columns, so every row has one fixed
+                height: a name that wraps would push its half out of step with its figures. */}
+            <View className="flex-row">
+              <View className="w-[116px] pr-2 md:w-[260px]">
+                <View className="h-6" />
+                {lines.map((line) => (
+                  <View key={line.code} className="h-8 justify-center">
+                    <Text variant="muted" numberOfLines={2} className="text-[13px] leading-4">
+                      {line.name}
+                    </Text>
+                  </View>
                 ))}
               </View>
-            ))}
+              <ScrollView
+                horizontal
+                className="flex-1"
+                contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}
+                accessibilityLabel="Figures by period, newest first"
+              >
+                <View>
+                  <View className="h-6 flex-row items-center">
+                    {periodLabels(periods, period).map((label, i) => (
+                      <Text key={periods[i]} variant="muted" className="w-[62px] text-right text-[12px]">
+                        {label}
+                      </Text>
+                    ))}
+                  </View>
+                  {lines.map((line) => (
+                    <View key={line.code} className="h-8 flex-row items-center">
+                      {line.values.map((v, i) => (
+                        <Text
+                          key={periods[i] ?? i}
+                          variant="body"
+                          numberOfLines={1}
+                          className="w-[62px] pl-1 text-right text-[13px] tabular-nums"
+                        >
+                          {/* An absent figure is a DASH, never a zero: "0" is a number this company
+                              reported and this is the absence of one. The currency is said once,
+                              above: on a phone "$115.84B" wrapped, and its neighbours ran into each
+                              other. */}
+                          {v === null ? '—' : formatStatementFigure(line, v, null)}
+                        </Text>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
           </>
         )}
       </Card>

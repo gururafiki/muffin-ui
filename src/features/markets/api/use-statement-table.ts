@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { parseArray } from '@/lib/agent/schemas';
 import { getSupabase } from '@/lib/auth/client';
 
-import { orderLines } from '../statement-lines';
+import { orderLines, periodColumns } from '../statement-lines';
 import { MarketUnavailableError } from './market-client';
 import type { PeriodType } from './use-security-metrics';
 
@@ -53,8 +53,11 @@ export interface StatementTable {
   empty: boolean;
 }
 
-/** How many period columns a phone can show without becoming a spreadsheet. */
-const COLUMNS = 4;
+/**
+ * What one read returns at most: `PGRST_DB_MAX_ROWS`. A request above it is not an error here, just a
+ * shorter answer. Fifteen lines of sixty quarters fit.
+ */
+const MAX_ROWS = 1000;
 
 export function useStatementTable(
   symbol: string | undefined,
@@ -73,11 +76,9 @@ export function useStatementTable(
         .eq('symbol', symbol as string)
         .eq('period_type', period)
         .eq('category', category)
-        // Newest first so the `limit` drops the FAR PAST rather than an arbitrary middle. 600 is
-        // well under `PGRST_DB_MAX_ROWS` (1,000) — a request above it is not an error here, just a
-        // shorter answer, which would silently lose whole line items.
+        // Newest first so the `limit` drops the FAR PAST rather than an arbitrary middle.
         .order('as_of', { ascending: false })
-        .limit(600);
+        .limit(MAX_ROWS);
       if (error) throw new Error(`market.security_metric_series read failed: ${error.message}`);
       return parseArray(zRow, data ?? [], 'security_metric_series');
     },
@@ -89,8 +90,12 @@ export function useStatementTable(
 
   const rows = query.data ?? [];
 
-  // The period columns: the most recent N, newest first.
-  const periods = [...new Set(rows.map((r) => r.as_of))].sort().reverse().slice(0, COLUMNS);
+  // EVERY PERIOD HELD, newest first. It showed four of them, because a phone fits four: a company
+  // that has filed for seventeen years had thirteen nobody could reach. The table scrolls instead.
+  const periods = periodColumns(
+    rows.map((r) => r.as_of),
+    MAX_ROWS,
+  );
   const index = new Map(periods.map((p, i) => [p, i]));
 
   const byMetric = new Map<string, StatementLine>();
