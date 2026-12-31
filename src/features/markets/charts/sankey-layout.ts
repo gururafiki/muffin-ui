@@ -137,3 +137,80 @@ export function layoutFlow(
       .filter((l) => l.path.length > 0 && Number.isFinite(l.width) && l.width > 0),
   };
 }
+
+const LABEL_GAP = 7;
+/** An average character's width over its font size, a little generous: a box too small overlaps. */
+const CHAR = 0.57;
+
+export interface PlacedLabel {
+  /** Name over figure, or both on one line for a block with room for one. */
+  tier: 'stacked' | 'inline';
+  anchor: 'start' | 'end';
+  x: number;
+  /** The label's middle. */
+  y: number;
+  /** The space it takes, from which the next label keeps away. */
+  box: { x0: number; x1: number; y0: number; y1: number };
+}
+
+/**
+ * Where each block's label goes, so that no two print over each other. A block whose label has no room
+ * is absent; tapping it names it below the chart.
+ *
+ * TWO TIERS, BECAUSE A SANKEY'S HEIGHTS ARE PROPORTIONAL TO REVENUE AND MOST P&L LINES ARE NOT. Income
+ * tax is ~5% of revenue, so its block is ~12px on a 260px chart — under a single 22px gate it drew a
+ * labelled diagram with the tax block silently blank. Stacked name + value where there is room, one
+ * compact line where there is not, nothing at all below ~9px.
+ *
+ * THE COLUMNS ARE 23px APART ON A PHONE and a label is 80px wide. Every inner label stood at its
+ * block's middle, so gross profit, operating income and pre-tax income, whose blocks are much alike,
+ * were printed on top of one another. The two ends have gutters of their own and go first. An inner
+ * label then moves up or down within its block until it is clear, the largest block choosing first.
+ */
+export function placeLabels(
+  nodes: readonly PlacedNode[],
+  text: (node: PlacedNode) => { name: string; value: string },
+): Map<string, PlacedLabel> {
+  const placed = new Map<string, PlacedLabel>();
+  if (nodes.length === 0) return placed;
+  const last = Math.max(...nodes.map((n) => n.column));
+  const atAnEnd = (n: PlacedNode) => n.column === 0 || n.column === last;
+  const order = [...nodes].sort(
+    (a, b) => Number(atAnEnd(b)) - Number(atAnEnd(a)) || b.value - a.value,
+  );
+  for (const n of order) {
+    const height = n.y1 - n.y0;
+    if (height < 9) continue;
+    const tier = height >= 22 ? 'stacked' : 'inline';
+    const { name, value } = text(n);
+    const width =
+      tier === 'stacked'
+        ? Math.max(name.length * 10.5, value.length * 9.5) * CHAR
+        : (name.length + 1 + value.length) * 9.5 * CHAR;
+    const [above, below] = tier === 'stacked' ? [10, 13] : [5, 6];
+    const anchor = n.column === 0 ? 'end' : 'start';
+    const x = n.column === 0 ? n.x0 - LABEL_GAP : n.x1 + LABEL_GAP;
+    const middle = (n.y0 + n.y1) / 2;
+    const steps = [0];
+    for (let d = 6; d < height / 2; d += 6) steps.push(-d, d);
+    for (const step of steps) {
+      const y = middle + step;
+      // Only a moved label has to stay inside: a short block's own label may stand out a little.
+      if (step !== 0 && (y - above < n.y0 || y + below > n.y1)) continue;
+      const box = {
+        x0: anchor === 'end' ? x - width : x,
+        x1: anchor === 'end' ? x : x + width,
+        y0: y - above,
+        y1: y + below,
+      };
+      const clear = [...placed.values()].every(
+        ({ box: b }) => box.x1 <= b.x0 || box.x0 >= b.x1 || box.y1 <= b.y0 || box.y0 >= b.y1,
+      );
+      if (clear) {
+        placed.set(n.key, { tier, anchor, x, y, box });
+        break;
+      }
+    }
+  }
+  return placed;
+}

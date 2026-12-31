@@ -25,13 +25,12 @@ import { palette } from '@/theme/colors';
 import type { FlowLink, FlowNode } from '../income-flow';
 import { formatMoney } from '../money';
 import { useEntrance } from './animate';
-import { layoutFlow, type PlacedNode } from './sankey-layout';
+import { layoutFlow, placeLabels } from './sankey-layout';
 
 const NODE_W = 11;
-const LABEL_GAP = 7;
 /** Room for the labels that sit outside the plotted band, left and right. */
 const PAD_L = 96;
-const PAD_R = 104;
+const PAD_R = 112;
 
 const TONE = {
   revenue: palette.frosting[500],
@@ -92,28 +91,13 @@ export function IncomeSankey({
 
   const node = layout.nodes.find((n) => n.key === selected) ?? null;
   const trunk = layout.nodes.find((n) => n.key === 'revenue')?.value ?? 0;
-  const lastColumn = Math.max(...layout.nodes.map((n) => n.column));
   const textFill = dark ? palette.night.text : palette.ink;
   const mutedFill = dark ? palette.night.textMuted : palette.inkMuted;
 
-  const label = (n: PlacedNode) => {
-    // Labels sit outside the band at the two ends and inside it between, so the diagram uses its
-    // full width instead of reserving gutters at every column.
-    const first = n.column === 0;
-    const last = n.column === lastColumn;
-    const x = first ? n.x0 - LABEL_GAP : last ? n.x1 + LABEL_GAP : n.x1 + LABEL_GAP;
-    const anchor: 'end' | 'start' = first ? 'end' : 'start';
-    const y = (n.y0 + n.y1) / 2;
-    // TWO LABEL TIERS, BECAUSE A SANKEY'S HEIGHTS ARE PROPORTIONAL TO REVENUE AND MOST P&L LINES
-    // ARE NOT. Income tax is ~5% of revenue, so its block is ~12px on a 260px chart — under a
-    // single 22px gate it drew a labelled diagram with the tax block silently blank, which is a
-    // major line the reader is looking for. Verified live: unlabelled for both Apple and Amazon.
-    // Stacked name + value where there is room, one compact line where there is not, nothing at all
-    // below ~9px where any text would collide with its neighbour.
-    const h = n.y1 - n.y0;
-    const tier: 'stacked' | 'inline' | 'none' = h >= 22 ? 'stacked' : h >= 9 ? 'inline' : 'none';
-    return { x, y, anchor, tier };
-  };
+  const labels = placeLabels(layout.nodes, (n) => ({
+    name: `${n.label}${n.derived ? ' ·' : ''}`,
+    value: shortMoney(n.value, currency),
+  }));
 
   return (
     <View>
@@ -134,7 +118,7 @@ export function IncomeSankey({
               );
             })}
             {layout.nodes.map((n) => {
-              const pos = label(n);
+              const pos = labels.get(n.key);
               const on = lit(n.key);
               return (
                 <G key={n.key} onPress={() => setSelected(selected === n.key ? null : n.key)}>
@@ -147,7 +131,7 @@ export function IncomeSankey({
                     fill={TONE[n.tone]}
                     opacity={on ? 1 : 0.28}
                   />
-                  {pos.tier === 'stacked' ? (
+                  {pos?.tier === 'stacked' ? (
                     <>
                       <SvgText
                         x={pos.x}
@@ -170,7 +154,7 @@ export function IncomeSankey({
                         {shortMoney(n.value, currency)}
                       </SvgText>
                     </>
-                  ) : pos.tier === 'inline' ? (
+                  ) : pos?.tier === 'inline' ? (
                     <SvgText
                       x={pos.x}
                       y={pos.y + 3.5}

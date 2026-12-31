@@ -7,7 +7,7 @@
 //
 // The figures below are Amazon's real FY2025 annual metrics, read from production on 2026-09-01.
 import { buildFlow, pickPeriod, samePeriod, streamsInto, type MetricsAt } from '../src/features/markets/income-flow';
-import { layoutFlow } from '../src/features/markets/charts/sankey-layout';
+import { layoutFlow, placeLabels } from '../src/features/markets/charts/sankey-layout';
 
 let failures = 0;
 function check(label: string, ok: boolean, detail = ''): void {
@@ -175,6 +175,39 @@ console.log('\nevery node balances — what flows in equals what flows out');
       return n?.tone === 'cost' && Math.abs(n.value - 10_000_000_000) < cent &&
         f.links.some((l) => l.from === 'operating_income' && l.to === 'non_operating');
     })());
+}
+
+console.log('\nno label prints over another');
+{
+  // Apple's FY2026, whose gross, operating and pre-tax profits are blocks much alike side by side: at
+  // a phone's width their three labels were printed on top of one another.
+  const apple = buildFlow(new Map([
+    ['revenue', 478_830_000_000], ['gross_profit', 233_600_000_000], ['operating_income', 158_060_000_000],
+    ['pretax_income', 159_240_000_000], ['income_tax', 27_060_000_000], ['net_income', 132_180_000_000],
+  ]));
+  const money = (v: number) => `$${(v / 1e9).toFixed(2)}B`;
+  for (const [name, flowOf] of [['Apple', apple], ['Amazon', flow]] as const) {
+    for (const width of [126, 180, 300, 520]) {
+      const laid = layoutFlow(flowOf.nodes, flowOf.links, { width, height: 260, nodeWidth: 11 });
+      const labels = placeLabels(laid.nodes, (n) => ({ name: n.label, value: money(n.value) }));
+      const boxes = [...labels.entries()];
+      const over = boxes.flatMap(([a, p], i) =>
+        boxes.slice(i + 1).filter(([, q]) =>
+          p.box.x0 < q.box.x1 && q.box.x0 < p.box.x1 && p.box.y0 < q.box.y1 && q.box.y0 < p.box.y1,
+        ).map(([b]) => `${a}/${b}`));
+      check(`${name} at ${width}px`, over.length === 0, over.join(' ') || `${labels.size} of ${laid.nodes.length} labelled`);
+      // Amazon's operating profit is a sliver of its revenue: on a phone it is named when tapped.
+      const wanted = name === 'Apple' ? ['net_income', 'operating_income', 'gross_profit'] : ['net_income'];
+      const missing = wanted.filter((k) => !labels.has(k));
+      check(`${name} at ${width}px still names its profits`, missing.length === 0, missing.join(' '));
+      const outside = laid.nodes.filter((n) => {
+        const at = labels.get(n.key);
+        return at !== undefined && (at.y < n.y0 || at.y > n.y1);
+      });
+      check(`${name} at ${width}px keeps every label beside its own block`, outside.length === 0,
+        outside.map((n) => n.key).join(' '));
+    }
+  }
 }
 
 console.log('\nthe revenue streams join the trunk');
