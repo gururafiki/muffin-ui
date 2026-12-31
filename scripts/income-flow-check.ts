@@ -7,7 +7,7 @@
 //
 // The figures below are Amazon's real FY2025 annual metrics, read from production on 2026-09-01.
 import { buildFlow, pickPeriod, samePeriod, streamsInto, type MetricsAt } from '../src/features/markets/income-flow';
-import { layoutFlow, placeLabels } from '../src/features/markets/charts/sankey-layout';
+import { fitName, flowSize, layoutFlow, placeLabels } from '../src/features/markets/charts/sankey-layout';
 
 let failures = 0;
 function check(label: string, ok: boolean, detail = ''): void {
@@ -187,27 +187,43 @@ console.log('\nno label prints over another');
   ]));
   const money = (v: number) => `$${(v / 1e9).toFixed(2)}B`;
   for (const [name, flowOf] of [['Apple', apple], ['Amazon', flow]] as const) {
-    for (const width of [126, 180, 300, 520]) {
+    for (const available of [326, 480, 702, 900]) {
+      const size = flowSize(flowOf.nodes, available);
+      const width = size.width - size.left - size.right;
       const laid = layoutFlow(flowOf.nodes, flowOf.links, { width, height: 260, nodeWidth: 11 });
+      check(`${name} on ${available}px fills the card or scrolls`, size.width >= available, `${size.width}px drawn`);
       const labels = placeLabels(laid.nodes, (n) => ({ name: n.label, value: money(n.value) }));
       const boxes = [...labels.entries()];
       const over = boxes.flatMap(([a, p], i) =>
         boxes.slice(i + 1).filter(([, q]) =>
           p.box.x0 < q.box.x1 && q.box.x0 < p.box.x1 && p.box.y0 < q.box.y1 && q.box.y0 < p.box.y1,
         ).map(([b]) => `${a}/${b}`));
-      check(`${name} at ${width}px`, over.length === 0, over.join(' ') || `${labels.size} of ${laid.nodes.length} labelled`);
-      // Amazon's operating profit is a sliver of its revenue: on a phone it is named when tapped.
-      const wanted = name === 'Apple' ? ['net_income', 'operating_income', 'gross_profit'] : ['net_income'];
-      const missing = wanted.filter((k) => !labels.has(k));
-      check(`${name} at ${width}px still names its profits`, missing.length === 0, missing.join(' '));
+      check(`${name} on ${available}px`, over.length === 0, over.join(' ') || `${labels.size} of ${laid.nodes.length} labelled`);
+      const missing = ['net_income', 'operating_income', 'gross_profit'].filter((k) => !labels.has(k));
+      check(`${name} on ${available}px still names its profits`, missing.length === 0, missing.join(' '));
+      // The next column's blocks stand clear of a name between them.
+      const crossed = laid.nodes.flatMap((n) => {
+        const at = labels.get(n.key);
+        return at === undefined || n.column === 0 ? [] : laid.nodes
+          .filter((m) => m.column === n.column + 1 && at.box.x1 > m.x0 + 5 && at.box.y0 < m.y1 && at.box.y1 > m.y0)
+          .map((m) => `${n.key} by ${m.key}`);
+      });
+      check(`${name} on ${available}px has no name cut by a block`, crossed.length === 0, crossed.join(' '));
       const outside = laid.nodes.filter((n) => {
         const at = labels.get(n.key);
         return at !== undefined && (at.y < n.y0 || at.y > n.y1);
       });
-      check(`${name} at ${width}px keeps every label beside its own block`, outside.length === 0,
+      check(`${name} on ${available}px keeps every label beside its own block`, outside.length === 0,
         outside.map((n) => n.key).join(' '));
     }
   }
+}
+
+console.log('\na company-written name is cut to the room beside its block');
+{
+  check('a long one gets an ellipsis', fitName('Wearables, Home and Accessories', 132).endsWith('…'),
+    fitName('Wearables, Home and Accessories', 132));
+  check('a short one is whole', fitName('Smartphones', 132) === 'Smartphones');
 }
 
 console.log('\nthe revenue streams join the trunk');

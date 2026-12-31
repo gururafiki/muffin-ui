@@ -140,7 +140,46 @@ export function layoutFlow(
 
 const LABEL_GAP = 7;
 /** An average character's width over its font size, a little generous: a box too small overlaps. */
-const CHAR = 0.57;
+const CHAR = 0.54;
+/** From one column to the next: a block, the widest inner label, "Operating income", and its gap. */
+const COLUMN = 112;
+/** A card this wide has always held the whole chart, and is not made to scroll for the last label. */
+const WIDE = 640;
+/** Room for the last column's labels, beside it. */
+const RIGHT = 112;
+/** And for the first's, which are company-written names of any length. */
+const LEFT = { least: 60, most: 132 };
+
+/**
+ * The width a flow is legible at, and the room its first column's labels get.
+ *
+ * SIX COLUMNS DO NOT FIT A PHONE. Drawn 23px apart, blocks cut through the names between them and
+ * ribbons thicker than their own length folded over. So the chart is drawn at this width and scrolls
+ * where the screen is narrower, as the statement table above it does.
+ */
+export function flowSize(
+  nodes: readonly FlowNode[],
+  available: number,
+): { width: number; left: number; right: number } {
+  const depths = [...new Set(nodes.map((n) => n.depth))].sort((a, b) => a - b);
+  const longest = Math.max(
+    0,
+    ...nodes.filter((n) => n.depth === depths[0]).map((n) => n.label.length),
+  );
+  const left = Math.min(
+    LEFT.most,
+    Math.max(LEFT.least, Math.ceil(longest * 10.5 * CHAR) + LABEL_GAP),
+  );
+  const legible = left + RIGHT + Math.max(0, depths.length - 1) * COLUMN;
+  const width = available >= WIDE ? available : Math.max(available, legible);
+  return { width, left, right: RIGHT };
+}
+
+/** A name cut to the room beside the first column, with an ellipsis. The breakdown below has it whole. */
+export function fitName(name: string, room: number): string {
+  const most = Math.floor((room - LABEL_GAP) / (10.5 * CHAR));
+  return name.length <= most ? name : `${name.slice(0, Math.max(1, most - 1)).trimEnd()}…`;
+}
 
 export interface PlacedLabel {
   /** Name over figure, or both on one line for a block with room for one. */
@@ -162,10 +201,10 @@ export interface PlacedLabel {
  * labelled diagram with the tax block silently blank. Stacked name + value where there is room, one
  * compact line where there is not, nothing at all below ~9px.
  *
- * THE COLUMNS ARE 23px APART ON A PHONE and a label is 80px wide. Every inner label stood at its
- * block's middle, so gross profit, operating income and pre-tax income, whose blocks are much alike,
- * were printed on top of one another. The two ends have gutters of their own and go first. An inner
- * label then moves up or down within its block until it is clear, the largest block choosing first.
+ * EVERY INNER LABEL STOOD AT ITS BLOCK'S MIDDLE, so gross profit, operating income and pre-tax
+ * income, whose blocks are much alike, printed over one another wherever the columns were close. The
+ * two ends have gutters of their own and go first. An inner label then moves up or down within its
+ * block until it is clear, the largest block choosing first.
  */
 export function placeLabels(
   nodes: readonly PlacedNode[],
