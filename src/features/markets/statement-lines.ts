@@ -68,3 +68,14 @@ export function periodLabels(periods: readonly string[], kind: string): string[]
     return month ? `${month} ${year(iso)}` : iso;
   });
 }
+
+/**
+ * The period columns of a statement, newest first: every one the read returned.
+ *
+ * A read that filled its limit may have stopped inside its oldest period, whose column would then
+ * lack lines the company does report. So that one is left out, unless it is all there is.
+ */
+export function periodColumns(asOf: readonly string[], limit: number): string[] {
+  const periods = [...new Set(asOf)].sort().reverse();
+  return asOf.length >= limit && periods.length > 1 ? periods.slice(0, -1) : periods;
+}
