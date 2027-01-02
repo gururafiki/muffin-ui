@@ -40,7 +40,7 @@ export function IncomeFlowSection({
   // MEASURED, BUT NEVER BLOCKING ON THE MEASUREMENT. Gating the chart on `onLayout` alone means a
   // callback that does not fire leaves a card with a heading and nothing in it, forever — which is
   // what a browser showed. The window gives a usable width on the first render and `onLayout`
-  // refines it to the card's real one.
+  // refines it to the room inside the card.
   const { width: windowWidth } = useWindowDimensions();
   const [measured, setMeasured] = useState(0);
   const width = measured > 0 ? measured : Math.max(280, Math.min(windowWidth, 900) - 64);
@@ -90,15 +90,18 @@ export function IncomeFlowSection({
         <Text variant="label">Where the money goes</Text>
         {periodEnding ? <Text variant="muted">FY {periodEnding.slice(0, 4)}</Text> : null}
       </View>
-      <Card tone="muted" className="mt-2" onLayout={onLayout}>
-        <IncomeSankey
-          nodes={allNodes}
-          links={allLinks}
-          currency={currency}
-          width={width}
-          height={height}
-          animationKey={`${securityId ?? ''}:${flat.length}`}
-        />
+      <Card tone="muted" className="mt-2">
+        {/* INSIDE THE CARD: its own width includes the padding, and the last names were cut by it. */}
+        <View onLayout={onLayout}>
+          <IncomeSankey
+            nodes={allNodes}
+            links={allLinks}
+            currency={currency}
+            width={width}
+            height={height}
+            animationKey={`${securityId ?? ''}:${flat.length}`}
+          />
+        </View>
         {/*
           THE TRUNK IS NOT ALWAYS REPORTED REVENUE, AND THE CHART MUST SAY SO.
           When a split is drawn against its own filed total, every ribbon is still exactly
